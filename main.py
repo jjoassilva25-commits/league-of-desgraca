@@ -2074,6 +2074,119 @@ def sair():
     session.clear()
     return redirect("/")
 
+# PERFIL DO JOGADOR
+@app.route("/perfil", methods=["GET", "POST"])
+def perfil():
+    if "usuario" not in session:
+        return redirect("/login")
+
+    usuario = session["usuario"]
+    banco = conectar()
+
+    if request.method == "POST":
+        nick = request.form.get("nick", "").strip()[:40]
+        elo = request.form.get("elo", "").strip()[:30]
+        id_wildrift = request.form.get("id_wildrift", "").strip()[:50]
+        campeao = request.form.get("campeao", "").strip()[:50]
+
+        banco.execute("""
+            UPDATE jogadores
+            SET nick=?, elo=?, id_wildrift=?, campeao=?
+            WHERE usuario=?
+        """, (
+            nick,
+            elo or "Sem elo",
+            id_wildrift,
+            campeao,
+            usuario
+        ))
+
+        banco.commit()
+        banco.close()
+        return redirect("/perfil")
+
+    jogador = banco.execute("""
+        SELECT usuario, nick, elo, vitorias, derrotas,
+               id_wildrift, campeao
+        FROM jogadores
+        WHERE usuario=?
+    """, (usuario,)).fetchone()
+
+    banco.close()
+
+    if not jogador:
+        session.clear()
+        return redirect("/login")
+
+    usuario_db, nick, elo, vitorias, derrotas, id_wildrift, campeao = jogador
+
+    vitorias = vitorias or 0
+    derrotas = derrotas or 0
+    total = vitorias + derrotas
+    taxa = round(vitorias / total * 100, 1) if total else 0
+
+    conteudo = f"""
+    <div style="background:#210d35;color:white;padding:22px;
+                border:2px solid black;border-radius:15px;">
+        <h1>MEU PERFIL 😈</h1>
+
+        <p><b>Usuário:</b> {escape(usuario_db)}</p>
+        <p><b>Vitórias:</b> {vitorias}</p>
+        <p><b>Derrotas:</b> {derrotas}</p>
+        <p><b>Taxa de vitória:</b> {taxa}%</p>
+
+        <hr>
+
+        <h2>Editar informações</h2>
+
+        <form method="POST">
+            <label>Nick no jogo</label><br>
+            <input name="nick" maxlength="40"
+                   value="{escape(nick or '')}"
+                   style="width:100%;padding:10px;margin:8px 0;">
+
+            <label>Elo</label><br>
+            <input name="elo" maxlength="30"
+                   value="{escape(elo or '')}"
+                   style="width:100%;padding:10px;margin:8px 0;">
+
+            <label>ID do Wild Rift</label><br>
+            <input name="id_wildrift" maxlength="50"
+                   value="{escape(id_wildrift or '')}"
+                   style="width:100%;padding:10px;margin:8px 0;">
+
+            <label>Campeão favorito</label><br>
+            <input name="campeao" maxlength="50"
+                   value="{escape(campeao or '')}"
+                   style="width:100%;padding:10px;margin:8px 0;">
+
+            <button type="submit"
+                    style="background:#8b35d1;color:white;
+                           padding:12px 20px;border:2px solid black;
+                           border-radius:8px;margin-top:12px;">
+                SALVAR PERFIL
+            </button>
+        </form>
+
+        <p><a href="/" style="color:white;">Voltar ao início</a></p>
+    </div>
+    """
+
+    return render_template_string("""
+    <!DOCTYPE html>
+    <html lang="pt-br">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1.0">
+        <title>Meu Perfil - League Of Desgraça</title>
+    </head>
+    <body style="background:#12091d;padding:20px;
+                 font-family:Arial,sans-serif;">
+        {{ conteudo|safe }}
+    </body>
+    </html>
+    """, conteudo=conteudo)
 
 
 # INICIAR SERVIDOR
