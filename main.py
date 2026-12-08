@@ -1,0 +1,2087 @@
+
+from flask import Flask, request, redirect, session, render_template_string, jsonify
+import sqlite3
+import os
+import secrets
+import hashlib
+import base64
+import re
+import smtplib
+from email.message import EmailMessage
+from datetime import datetime, timedelta
+from markupsafe import escape
+from werkzeug.security import generate_password_hash, check_password_hash
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+
+# CONFIGURAÇÃO DO GMAIL
+SMTP_EMAIL = os.environ.get("SMTP_EMAIL", "")
+SMTP_SENHA_APP = os.environ.get("SMTP_SENHA_APP", "")
+
+# BANCO DE DADOS
+def conectar():
+    banco = sqlite3.connect("jogadores.db", timeout=20)
+    banco.execute("PRAGMA busy_timeout = 20000")
+    return banco
+
+
+def criar_banco():
+    banco = conectar()
+    cursor = banco.cursor()
+
+    # TABELA DE JOGADORES
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS jogadores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario TEXT UNIQUE NOT NULL,
+            senha TEXT NOT NULL
+        )
+    """)
+
+    # CONTAS DE DESENVOLVEDOR (senha armazenada como hash PBKDF2)
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS desenvolvedores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario TEXT UNIQUE NOT NULL,
+            senha_hash TEXT NOT NULL
+        )
+    """)
+
+    # CHAT GLOBAL
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS mensagens_chat (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario TEXT NOT NULL,
+            mensagem TEXT NOT NULL,
+            criada_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )
+    """)
+
+    # Conta de desenvolvedor opcional, configurada por variáveis de ambiente.
+    dev_usuario = os.environ.get("DEVELOPER_USER", "").strip()
+    dev_hash = os.environ.get("DEVELOPER_PASSWORD_HASH", "").strip()
+    if dev_usuario and dev_hash:
+        banco.execute(
+            "INSERT OR IGNORE INTO desenvolvedores (usuario, senha_hash) VALUES (?, ?)",
+            (dev_usuario, dev_hash)
+        )
+
+    # TABELA DE ITENS
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS itens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome TEXT NOT NULL,
+            descricao TEXT,
+            imagem TEXT
+        )
+    """)
+
+    # VERIFICAR COLUNAS DOS JOGADORES
+    colunas = {
+        linha[1]
+        for linha in banco.execute(
+            "PRAGMA table_info(jogadores)"
+        ).fetchall()
+    }
+
+    novas_colunas = {
+        "nick": "TEXT DEFAULT ''",
+        "elo": "TEXT DEFAULT 'Sem elo'",
+        "vitorias": "INTEGER DEFAULT 0",
+        "derrotas": "INTEGER DEFAULT 0",
+        "campeao": "TEXT DEFAULT ''",
+        "foto": "TEXT DEFAULT ''",
+        "id_wildrift": "TEXT DEFAULT ''",
+        "email": "TEXT DEFAULT ''",
+        "email_verificado": "INTEGER DEFAULT 0",
+        "email_codigo_hash": "TEXT DEFAULT ''",
+        "email_codigo_expira": "TEXT DEFAULT ''",
+        "recuperacao_codigo_hash": "TEXT DEFAULT ''",
+        "recuperacao_codigo_expira": "TEXT DEFAULT ''"
+    }
+
+    for nome, tipo in novas_colunas.items():
+        if nome not in colunas:
+            banco.execute(
+                f"ALTER TABLE jogadores ADD COLUMN {nome} {tipo}"
+            )
+
+    banco.commit()
+    banco.close()
+
+# PAGINA INICIAL
+
+@app.route("/")
+def inicio():
+
+    atalhos = """
+    <section class="inicio-atalhos">
+        <a class="atalho-jogo" href="/campeoes">
+            <span class="atalho-icone icone-campeoes" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><path d="M32 5 39 19 55 22 44 34 47 51 32 43 17 51 20 34 9 22 25 19Z"/><path d="M32 17v22M21 28h22"/></svg>
+            </span>
+            <span class="atalho-texto"><b>CAMPEÕES</b><small>Conheça os guerreiros</small></span>
+            <span class="atalho-seta">›</span>
+        </a>
+        <a class="atalho-jogo" href="/itens">
+            <span class="atalho-icone icone-itens" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><path d="M32 6 53 19 46 48 32 58 18 48 11 19Z"/><path d="m11 19 21 13 21-13M32 32v26M22 13l10 19 10-19"/></svg>
+            </span>
+            <span class="atalho-texto"><b>ITENS</b><small>Monte sua estratégia</small></span>
+            <span class="atalho-seta">›</span>
+        </a>
+        <a class="atalho-jogo" href="/builds">
+            <span class="atalho-icone icone-builds" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><path d="M32 6 52 14V29C52 42 43 52 32 58 21 52 12 42 12 29V14Z"/><path d="m22 32 7 7 14-16"/></svg>
+            </span>
+            <span class="atalho-texto"><b>BUILDS</b><small>Prepare sua combinação</small></span>
+            <span class="atalho-seta">›</span>
+        </a>
+        <a class="atalho-jogo" href="/jogadores">
+            <span class="atalho-icone icone-jogadores" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><circle cx="24" cy="22" r="10"/><circle cx="44" cy="25" r="8"/><path d="M6 54c1-12 8-18 18-18s17 6 18 18M39 40c10-3 18 3 19 14"/></svg>
+            </span>
+            <span class="atalho-texto"><b>JOGADORES</b><small>Veja o ranking da comunidade</small></span>
+            <span class="atalho-seta">›</span>
+        </a>
+    </section>
+    """
+
+    if "usuario" in session:
+        usuario = escape(session["usuario"])
+        boas_vindas = f"""
+        <div class="inicio-hero">
+            <span class="inicio-selo">PORTAL DA COMUNIDADE</span>
+            <h2>Bem-vindo, {usuario}! 😈</h2>
+            <p>Você está dentro do League Of Desgraça. Escolha seu próximo desafio!</p>
+            <div class="inicio-acoes">
+                <a class="botao" href="/perfil">MEU PERFIL</a>
+                <a class="botao botao-secundario" href="/jogadores">VER JOGADORES</a>
+            </div>
+        </div>
+        """
+    else:
+        boas_vindas = """
+        <div class="inicio-hero">
+            <span class="inicio-selo">SUA CENTRAL GAMER</span>
+            <h2>LEAGUE OF DESGRAÇA 😈</h2>
+            <p>Sua comunidade gamer começa aqui. Entre na arena, descubra campeões e prepare sua próxima vitória!</p>
+            <div class="inicio-acoes">
+                <a class="botao" href="/cadastro">CRIAR CONTA</a>
+                <a class="botao botao-secundario" href="/login">FAZER LOGIN</a>
+            </div>
+        </div>
+        """
+
+    return pagina("Início", boas_vindas + atalhos)
+
+
+# CADASTRO
+@app.route("/cadastro", methods=["GET", "POST"])
+def cadastro():
+
+    if request.method == "POST":
+        usuario = request.form["usuario"].strip()
+        senha = request.form["senha"]
+
+        if not usuario or len(usuario) > 30:
+            return pagina("Cadastro", """
+            <div class="card">
+                <h2>Nome inválido!</h2>
+                <a href="/cadastro">Voltar</a>
+            </div>
+            """)
+
+        if len(senha) < 6:
+            return pagina("Cadastro", """
+            <div class="card">
+                <h2>A senha precisa ter pelo menos 6 caracteres!</h2>
+                <a href="/cadastro">Voltar</a>
+            </div>
+            """)
+
+        senha_hash = generate_password_hash(senha)
+
+        try:
+            banco = conectar()
+            banco.execute(
+                "INSERT INTO jogadores (usuario, senha) VALUES (?, ?)",
+                (usuario, senha_hash)
+            )
+            banco.commit()
+            banco.close()
+
+            return pagina("Sucesso", """
+            <div class="card">
+                <h2>CONTA CRIADA! 🎉</h2>
+                <p>Seu cadastro foi realizado.</p>
+                <a class="botao" href="/login">FAZER LOGIN</a>
+            </div>
+            """)
+
+        except sqlite3.IntegrityError:
+            return pagina("Cadastro", """
+            <div class="card">
+                <h2>Esse usuário já existe!</h2>
+                <a href="/cadastro">Tentar novamente</a>
+            </div>
+            """)
+
+    conteudo = """
+    <div class="card">
+        <h2>CRIAR CONTA</h2>
+
+        <form method="POST">
+            <label>Nome de jogador:</label>
+            <input name="usuario" maxlength="30"
+                   placeholder="Digite seu usuário" required>
+
+            <label>Senha:</label>
+            <input type="password" name="senha"
+                   minlength="6" 
+                   placeholder="Mínimo 6 caracteres"
+                   required>
+
+            <button type="submit">CADASTRAR</button>
+        </form>
+    </div>
+    """
+
+    return pagina("Cadastro", conteudo)
+
+
+# LOGIN
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if request.method == "POST":
+        usuario = request.form["usuario"].strip()
+        senha = request.form["senha"]
+
+        banco = conectar()
+
+        jogador = banco.execute(
+            "SELECT senha FROM jogadores WHERE usuario = ?",
+            (usuario,)
+        ).fetchone()
+
+        banco.close()
+
+        if jogador and check_password_hash(jogador[0], senha):
+            session["usuario"] = usuario
+            return redirect("/")
+
+        return pagina("Login", """
+        <div class="card">
+            <h2>Usuário ou senha incorretos!</h2>
+            <a href="/login">Tentar novamente</a>
+        </div>
+        """)
+
+    conteudo = """
+    <div class="card">
+        <h2>ENTRAR NA CONTA</h2>
+
+        <form method="POST">
+            <label>Usuário:</label>
+            <input name="usuario" required>
+
+            <label>Senha:</label>
+            <input type="password" name="senha" required>
+
+            <button type="submit">ENTRAR</button>
+        </form>
+        <p><a href="/recuperar-senha">Esqueci minha senha</a></p>
+    </div>
+    """
+
+    return pagina("Login", conteudo)
+
+
+
+# ==========================================================
+# VINCULAÇÃO DE E-MAIL E RECUPERAÇÃO DE SENHA
+# ==========================================================
+
+def enviar_codigo_email(destinatario, codigo, assunto, finalidade):
+    """Envia um código temporário usando Gmail com senha de app."""
+    if (not SMTP_EMAIL or not SMTP_SENHA_APP
+            or SMTP_EMAIL == "SEU_GMAIL@gmail.com"
+            or SMTP_SENHA_APP == "SUA_NOVA_SENHA_DE_APP"):
+        raise RuntimeError("Configure SMTP_EMAIL e SMTP_SENHA_APP no início do main.py.")
+
+    mensagem = EmailMessage()
+    mensagem["Subject"] = assunto
+    mensagem["From"] = SMTP_EMAIL
+    mensagem["To"] = destinatario
+    mensagem.set_content(
+        f"Seu código para {finalidade} no League Of Desgraça é: {codigo}\n\n"
+        "Este código expira em 10 minutos. Se você não solicitou isso, ignore este e-mail."
+    )
+
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as servidor:
+        servidor.login(SMTP_EMAIL, SMTP_SENHA_APP)
+        servidor.send_message(mensagem)
+
+
+def gerar_codigo():
+    return f"{secrets.randbelow(1000000):06d}"
+
+
+def hash_codigo(codigo):
+    return hashlib.sha256(codigo.encode("utf-8")).hexdigest()
+
+
+@app.route("/vincular-email", methods=["GET", "POST"])
+def vincular_email():
+    if "usuario" not in session:
+        return redirect("/login")
+
+    usuario = session["usuario"]
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            return pagina("Vincular e-mail", """
+                <div class="card"><h2>E-mail inválido.</h2>
+                <a class="botao" href="/vincular-email">Tentar novamente</a></div>
+            """)
+
+        banco = conectar()
+        existente = banco.execute(
+            "SELECT usuario FROM jogadores WHERE email=? AND usuario<>?",
+            (email, usuario)
+        ).fetchone()
+        if existente:
+            banco.close()
+            return pagina("Vincular e-mail", """
+                <div class="card"><h2>Esse e-mail já está vinculado a outra conta.</h2>
+                <a class="botao" href="/vincular-email">Voltar</a></div>
+            """)
+
+        codigo = gerar_codigo()
+        expira = (datetime.utcnow() + timedelta(minutes=10)).isoformat()
+        banco.execute("""
+            UPDATE jogadores
+            SET email=?, email_verificado=0,
+                email_codigo_hash=?, email_codigo_expira=?
+            WHERE usuario=?
+        """, (email, hash_codigo(codigo), expira, usuario))
+        banco.commit()
+        banco.close()
+
+        try:
+            enviar_codigo_email(
+                email, codigo, "Confirme seu e-mail - League Of Desgraça",
+                "confirmar seu e-mail"
+            )
+        except Exception:
+            banco = conectar()
+            banco.execute("""
+                UPDATE jogadores
+                SET email_codigo_hash='', email_codigo_expira=''
+                WHERE usuario=?
+            """, (usuario,))
+            banco.commit()
+            banco.close()
+            return pagina("Erro no envio", """
+                <div class="card"><h2>Não foi possível enviar o e-mail.</h2>
+                <p>Confira a configuração do Gmail no início do main.py.</p>
+                <a class="botao" href="/vincular-email">Tentar novamente</a></div>
+            """)
+
+        return redirect("/confirmar-email")
+
+    banco = conectar()
+    registro = banco.execute(
+        "SELECT email, email_verificado FROM jogadores WHERE usuario=?",
+        (usuario,)
+    ).fetchone()
+    banco.close()
+    email_atual = escape(registro[0] or "") if registro else ""
+    status = ("E-mail verificado ✅" if registro and registro[1]
+              else "E-mail ainda não verificado.")
+    conteudo = f"""
+    <div class="card">
+        <h2>📧 VINCULAR E-MAIL</h2>
+        <p>{status}</p>
+        <form method="POST">
+            <label>Seu endereço de e-mail:</label>
+            <input type="email" name="email" value="{email_atual}"
+                   placeholder="voce@gmail.com" required>
+            <button type="submit">ENVIAR CÓDIGO</button>
+        </form>
+    </div>
+    """
+    return pagina("Vincular e-mail", conteudo)
+
+
+@app.route("/confirmar-email", methods=["GET", "POST"])
+def confirmar_email():
+    if "usuario" not in session:
+        return redirect("/login")
+
+    if request.method == "POST":
+        codigo = request.form.get("codigo", "").strip()
+        if not re.fullmatch(r"\d{6}", codigo):
+            return pagina("Confirmar e-mail", """
+                <div class="card"><h2>Digite o código de 6 números.</h2>
+                <a class="botao" href="/confirmar-email">Voltar</a></div>
+            """)
+
+        banco = conectar()
+        registro = banco.execute("""
+            SELECT email_codigo_hash, email_codigo_expira
+            FROM jogadores WHERE usuario=?
+        """, (session["usuario"],)).fetchone()
+
+        valido = False
+        if registro and registro[0] and registro[1]:
+            try:
+                valido = (
+                    secrets.compare_digest(registro[0], hash_codigo(codigo))
+                    and datetime.fromisoformat(registro[1]) >= datetime.utcnow()
+                )
+            except ValueError:
+                valido = False
+
+        if valido:
+            banco.execute("""
+                UPDATE jogadores
+                SET email_verificado=1,
+                    email_codigo_hash='', email_codigo_expira=''
+                WHERE usuario=?
+            """, (session["usuario"],))
+            banco.commit()
+            banco.close()
+            return pagina("E-mail confirmado", """
+                <div class="card"><h2> E-MAIL CONFIRMADO! ✅</h2>
+                <p>Seu e-mail está pronto para recuperação de senha.</p>
+                <a class="botao" href="/">VOLTAR AO INÍCIO</a></div>
+            """)
+
+        banco.close()
+        return pagina("Código inválido", """
+            <div class="card"><h2>Código inválido ou expirado.</h2>
+            <a class="botao" href="/vincular-email">Solicitar outro código</a></div>
+        """)
+
+    return pagina("Confirmar e-mail", """
+        <div class="card">
+            <h2>🔐 CONFIRMAR E-MAIL</h2>
+            <p>Digite o código de 6 números enviado para seu e-mail.</p>
+            <form method="POST">
+                <input name="codigo" inputmode="numeric" pattern="[0-9]{6}"
+                       maxlength="6" placeholder="000000" required>
+                <button type="submit">CONFIRMAR</button>
+            </form>
+        </div>
+    """)
+
+
+@app.route("/recuperar-senha", methods=["GET", "POST"])
+def recuperar_senha():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        session.pop("recuperacao_usuario", None)
+
+        banco = conectar()
+        registro = banco.execute("""
+            SELECT usuario FROM jogadores
+            WHERE lower(email)=? AND email_verificado=1
+        """, (email,)).fetchone()
+
+        # A resposta é igual para e-mails existentes e inexistentes.
+        if registro:
+            usuario = registro[0]
+            codigo = gerar_codigo()
+            expira = (datetime.utcnow() + timedelta(minutes=10)).isoformat()
+            banco.execute("""
+                UPDATE jogadores
+                SET recuperacao_codigo_hash=?, recuperacao_codigo_expira=?
+                WHERE usuario=?
+            """, (hash_codigo(codigo), expira, usuario))
+            banco.commit()
+            session["recuperacao_usuario"] = usuario
+        banco.close()
+
+        if registro:
+            try:
+                enviar_codigo_email(
+                    email, codigo, "Recuperação de senha - League Of Desgraça",
+                    "redefinir sua senha"
+                )
+            except Exception:
+                banco = conectar()
+                banco.execute("""
+                    UPDATE jogadores
+                    SET recuperacao_codigo_hash='', recuperacao_codigo_expira=''
+                    WHERE usuario=?
+                """, (usuario,))
+                banco.commit()
+                banco.close()
+                session.pop("recuperacao_usuario", None)
+                return pagina("Erro no envio", """
+                    <div class="card"><h2>Não foi possível enviar o código.</h2>
+                    <p>Confira a configuração do Gmail no main.py.</p>
+                    <a class="botao" href="/recuperar-senha">Tentar novamente</a></div>
+                """)
+
+        return pagina("Recuperação de senha", """
+            <div class="card">
+                <h2>📩 SOLICITAÇÃO RECEBIDA</h2>
+                <p>Se existir uma conta com esse e-mail verificado, enviaremos um código.</p>
+                <a class="botao" href="/redefinir-senha">CONTINUAR</a>
+                <a href="/login">Voltar ao login</a>
+            </div>
+        """)
+
+    return pagina("Recuperar senha", """
+        <div class="card">
+            <h2>🔑 ESQUECI MINHA SENHA</h2>
+            <p>Informe o e-mail verificado vinculado à sua conta.</p>
+            <form method="POST">
+                <input type="email" name="email" placeholder="Seu e-mail" required>
+                <button type="submit">ENVIAR CÓDIGO</button>
+            </form>
+            <a href="/login">Voltar ao login</a>
+        </div>
+    """)
+
+
+@app.route("/redefinir-senha", methods=["GET", "POST"])
+def redefinir_senha():
+    usuario = session.get("recuperacao_usuario")
+    if not usuario:
+        return redirect("/recuperar-senha")
+
+    if request.method == "POST":
+        codigo = request.form.get("codigo", "").strip()
+        senha = request.form.get("senha", "")
+        confirmar = request.form.get("confirmar", "")
+
+        if not re.fullmatch(r"\d{6}", codigo):
+            erro = "O código deve ter 6 números."
+        elif len(senha) < 6:
+            erro = "A nova senha precisa ter pelo menos 6 caracteres."
+        elif senha != confirmar:
+            erro = "As senhas não conferem."
+        else:
+            erro = ""
+
+        if erro:
+            return pagina("Redefinir senha", f"""
+                <div class="card"><h2>{escape(erro)}</h2>
+                <a class="botao" href="/redefinir-senha">Tentar novamente</a></div>
+            """)
+
+        banco = conectar()
+        registro = banco.execute("""
+            SELECT recuperacao_codigo_hash, recuperacao_codigo_expira
+            FROM jogadores WHERE usuario=?
+        """, (usuario,)).fetchone()
+
+        valido = False
+        if registro and registro[0] and registro[1]:
+            try:
+                valido = (
+                    secrets.compare_digest(registro[0], hash_codigo(codigo))
+                    and datetime.fromisoformat(registro[1]) >= datetime.utcnow()
+                )
+            except ValueError:
+                valido = False
+
+        if not valido:
+            banco.close()
+            return pagina("Código inválido", """
+                <div class="card"><h2>Código inválido ou expirado.</h2>
+                <a class="botao" href="/recuperar-senha">Solicitar outro código</a></div>
+            """)
+
+        banco.execute("""
+            UPDATE jogadores
+            SET senha=?, recuperacao_codigo_hash='',
+                recuperacao_codigo_expira=''
+            WHERE usuario=?
+        """, (generate_password_hash(senha), usuario))
+        banco.commit()
+        banco.close()
+        session.pop("recuperacao_usuario", None)
+
+        return pagina("Senha alterada", """
+            <div class="card"><h2>SENHA ALTERADA! ✅</h2>
+            <p>Agora você pode entrar com sua nova senha.</p>
+            <a class="botao" href="/login">FAZER LOGIN</a></div>
+        """)
+
+    return pagina("Redefinir senha", """
+        <div class="card">
+            <h2>🔐 REDEFINIR SENHA</h2>
+            <form method="POST">
+                <label>Código recebido:</label>
+                <input name="codigo" inputmode="numeric" pattern="[0-9]{6}"
+                       maxlength="6" placeholder="000000" required>
+                <label>Nova senha:</label>
+                <input type="password" name="senha" minlength="6" required>
+                <label>Confirmar nova senha:</label>
+                <input type="password" name="confirmar" minlength="6" required>
+                <button type="submit">SALVAR NOVA SENHA</button>
+            </form>
+        </div>
+    """)
+
+
+
+
+# RANKING PUBLICO
+@app.route("/jogadores")
+def jogadores():
+
+    banco = conectar()
+
+    lista = banco.execute("""
+        SELECT usuario, nick, elo, vitorias,
+               derrotas, id_wildrift
+        FROM jogadores
+        ORDER BY vitorias DESC, derrotas ASC
+    """).fetchall()
+
+    banco.close()
+
+    conteudo = """
+    <div class="card">
+        <h2>🏆 RANKING LEAGUE OF DESGRAÇA</h2>
+        <p>Os guerreiros da comunidade!</p>
+    </div>
+    """
+
+    if lista:
+        for posicao, jogador in enumerate(lista, 1):
+
+            usuario, nick, elo, vitorias, derrotas, id_wildrift = jogador
+
+            nome = escape(nick or usuario)
+            elo = escape(elo or "Sem elo")
+            id_jogo = escape(id_wildrift or "Não informado")
+
+            total = vitorias + derrotas
+            taxa = round((vitorias / total) * 100, 1) if total > 0 else 0
+
+            conteudo += f"""
+            <div class="card jogador">
+                <h2>#{posicao} - {nome}</h2>
+
+                <p>ID Wild Rift: {id_jogo}</p>
+                <p>Elo: {elo}</p>
+                <p>Vitórias: {vitorias}</p>
+                <p>Derrotas: {derrotas}</p>
+                <p>Taxa de vitória: {taxa}%</p>
+            </div>
+            """
+    else:
+        conteudo += """
+        <div class="card">
+            <p>Nenhum jogador cadastrado ainda.</p>
+        </div>
+        """
+
+    return pagina("Ranking", conteudo)
+
+
+# VISUAL DO SITE
+def pagina(titulo, conteudo):
+    return render_template_string("""
+    <!DOCTYPE html>
+    <html lang="pt-br">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1.0">
+
+        <title>{{ titulo }} - LEAGUE OF DESGRACA</title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                min-height: 100vh;
+                background-color: #090711;
+                background-image:
+                    linear-gradient(
+                        rgba(8, 4, 18, 0.30),
+                        rgba(8, 4, 18, 0.42)
+                    ),
+                    url("{{ url_for('static', filename='wildrift2.png') }}");
+                background-position: center center;
+                background-size: cover;
+                background-repeat: no-repeat;
+                background-attachment: fixed;
+                color: white;
+                font-family: Arial, sans-serif;
+            }
+
+            header {
+                background: rgba(20, 13, 37, 0.65);
+                padding: 22px;
+                border-bottom: 2px solid #8b35ff;
+                text-align: center;
+            }
+
+            header h1 {
+                color: #b66cff;
+                margin: 0;
+                font-size: 24px;
+            }
+
+            /* MENU TRANSPARENTE */
+            nav {
+                display: flex;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 10px;
+                padding: 15px;
+                background: transparent;
+                border-bottom: 2px solid transparent;
+            }
+
+            /* BOTÕES DO MENU - MANTIDOS ROXOS */
+            nav a {
+                color: white;
+                text-decoration: none;
+                padding: 12px 15px;
+                border: 2px solid black;
+                border-radius: 8px;
+                background: #5b168f;
+            }
+
+            nav a:hover {
+                background: #8535e8;
+            }
+
+            main {
+                max-width: 850px;
+                margin: 35px auto;
+                padding: 20px;
+            }
+
+            /* CAIXAS SECUNDÁRIAS */
+            .card {
+                background: transparent !important;
+                border: 2px solid black;
+                box-shadow: none;
+                backdrop-filter: none;
+                color: white;
+            }
+
+            h2 {
+                color: #bd83ff;
+            }
+
+            input {
+                width: 100%;
+                padding: 14px;
+                margin: 10px 0;
+                background: #090711;
+                border: 1px solid #8545c9;
+                border-radius: 8px;
+                color: white;
+                font-size: 16px;
+            }
+
+            /* BOTÕES DO SITE - MANTIDOS ROXOS */
+            button, .botao {
+                display: inline-block;
+                background: #8b35e8;
+                color: white;
+                padding: 13px 20px;
+                border: none;
+                border-radius: 8px;
+                text-decoration: none;
+                font-size: 15px;
+                cursor: pointer;
+                margin-top: 10px;
+            }
+
+            button:hover, .botao:hover {
+                background: #a95cff;
+            }
+
+            .jogador {
+                padding: 14px;
+                margin: 10px 0;
+                background: #25183a;
+                border-radius: 8px;
+            }
+
+            .destaque {
+                color: #c38aff;
+            }
+
+            .grade-campeoes {
+                display: grid;
+                grid-template-columns:
+                    repeat(auto-fit, minmax(130px, 1fr));
+                gap: 12px;
+            }
+
+            .campeao-card {
+                background: #25183a;
+                border: 1px solid #8545c9;
+                border-radius: 12px;
+                padding: 16px 8px;
+                text-align: center;
+                font-weight: bold;
+                min-height: 75px;
+            }
+
+            .campeao-card:hover {
+                background: #51217d;
+                transform: scale(1.03);
+            }
+
+            .busca-campeao {
+                margin-bottom: 20px;
+            }
+
+            /* CAIXA PRINCIPAL TRANSPARENTE */
+            /* ATALHOS VISUAIS DA TELA INICIAL */
+            .inicio-atalhos {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 14px;
+                margin-top: 22px;
+            }
+
+            .atalho-jogo {
+                min-width: 0;
+                display: flex;
+                align-items: center;
+                gap: 13px;
+                padding: 16px;
+                color: white;
+                text-decoration: none;
+                border: 1px solid rgba(190, 130, 255, .55);
+                border-radius: 14px;
+                background: linear-gradient(135deg, rgba(45, 17, 72, .96), rgba(13, 8, 25, .94));
+                box-shadow: 0 8px 22px rgba(0,0,0,.28);
+                transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+            }
+
+            .atalho-jogo:hover {
+                transform: translateY(-3px);
+                border-color: #c18aff;
+                box-shadow: 0 10px 25px rgba(139, 53, 232, .25);
+            }
+
+            .atalho-icone {
+                flex: 0 0 58px;
+                width: 58px;
+                height: 58px;
+                display: grid;
+                place-items: center;
+                border: 1px solid rgba(255,255,255,.22);
+                border-radius: 13px;
+                background: radial-gradient(circle at 30% 20%, #a96aff, #51217d 62%, #1a0d2a);
+            }
+
+            .atalho-icone svg {
+                width: 39px;
+                height: 39px;
+                fill: none;
+                stroke: #fff;
+                stroke-width: 2.7;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+                filter: drop-shadow(0 2px 4px rgba(0,0,0,.45));
+            }
+
+            .icone-itens { background: radial-gradient(circle at 30% 20%, #e5bdff, #7540b8 60%, #211034); }
+            .icone-builds { background: radial-gradient(circle at 30% 20%, #8ce5dc, #286c83 60%, #102536); }
+            .icone-jogadores { background: radial-gradient(circle at 30% 20%, #ffd68a, #96602b 60%, #28182a); }
+
+            .atalho-texto { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+            .atalho-texto b { font-size: 14px; letter-spacing: .7px; }
+            .atalho-texto small { color: #d4c3e8; font-size: 12px; line-height: 1.35; }
+            .atalho-seta { margin-left: auto; color: #d7b2ff; font-size: 28px; }
+            .inicio-selo { color: #d7b2ff; font-size: 11px; letter-spacing: 2px; font-weight: bold; }
+            .inicio-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+            .inicio-hero .botao-secundario { background: #241333; border: 1px solid #9d62d7; }
+
+            .inicio-hero {
+                min-height: 420px;
+                padding: 45px 25px;
+                border: 2px solid black;
+                border-radius: 18px;
+                text-align: center;
+                background: transparent !important;
+                color: white;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                box-shadow: none;
+                backdrop-filter: none;
+            }
+
+            .inicio-hero h2 {
+                color: white;
+                font-size: 36px;
+                text-shadow: none;
+            }
+
+            .inicio-hero p {
+                color: white;
+                font-size: 18px;
+                max-width: 550px;
+                line-height: 1.6;
+            }
+
+            .inicio-hero .botao {
+                margin: 10px;
+            }
+
+            footer {
+                text-align: center;
+                padding: 25px;
+                color: #88799c;
+            }
+
+            @media (max-width: 600px) {
+                main {
+                    margin: 15px auto;
+                    padding: 15px;
+                }
+
+                .inicio-hero h2 {
+                    font-size: 27px;
+                }
+                .inicio-atalhos { grid-template-columns: 1fr; gap: 10px; }
+                .atalho-jogo { padding: 13px; }
+                .atalho-icone { flex-basis: 52px; width: 52px; height: 52px; }
+                .atalho-icone svg { width: 35px; height: 35px; }
+            }
+        </style>
+    </head>
+
+    <body>
+        <header>
+            <h1>LEAGUE OF DESGRAÇA 😈</h1>
+            <p>O campo de batalha começa aqui!</p>
+        </header>
+
+        <nav>
+            <a href="/">INÍCIO</a>
+            <a href="/jogadores">JOGADORES</a>
+            <a href="/campeoes">CAMPEÕES</a>
+            <a href="/itens">ITENS</a>
+            <a href="/builds">BUILDS</a>
+            <a href="/chat">CHAT GLOBAL</a>
+            <a href="/desenvolvedor/login">DESENVOLVEDOR</a>
+			
+
+            {% if logado %}
+                <a href="/vincular-email">VINCULAR E-MAIL</a>
+                <a href="/sair">SAIR</a>
+            {% else %}
+                <a href="/login">LOGIN</a>
+                <a href="/cadastro">CADASTRO</a>
+            {% endif %}
+        </nav>
+
+        <main>
+            {{ conteudo|safe }}
+        </main>
+
+        <footer>
+            LEAGUE OF DESGRAÇA © 2026
+            <br>Feito para quem nasceu para jogar!
+        </footer>
+    </body>
+    </html>
+    """,
+    titulo=titulo,
+    conteudo=conteudo,
+    logado="usuario" in session)
+
+
+# GALERIA DE CAMPEOES
+@app.route("/campeoes")
+def campeoes():
+
+    lista_campeoes = """
+Aatrox
+Ahri
+Akali
+Akshan
+Alistar
+Ambessa
+Amumu
+Annie
+Ashe
+Aurelion Sol
+Aurora
+Bardo
+Blitzcrank
+Brand
+Braum
+Caitlyn
+Camille
+Cho'Gath
+Corki
+Darius
+Diana
+Dr. Mundo
+Draven
+Ekko
+Evelynn
+Ezreal
+Fiddlesticks
+Fiora
+Fizz
+Galio
+Garen
+Gnar
+Gragas
+Graves
+Gwen
+Hecarim
+Heimerdinger
+Hwei
+Irelia
+Janna
+Jarvan IV
+Jax
+Jayce
+Jhin
+Jinx
+K'Sante
+Kai'Sa
+Kalista
+Karma
+Kassadin
+Katarina
+Kayle
+Kayn
+Kennen
+Kha'Zix
+Kindred
+Kog'Maw
+Lee Sin
+Leona
+Lillia
+Lissandra
+Lucian
+Lulu
+Lux
+Malphite
+Maokai
+Master Yi
+Mel
+Milio
+Miss Fortune
+Mordekaiser
+Morgana
+Nami
+Nasus
+Nautilus
+Nidalee
+Nilah
+Nocturne
+Norra
+Nunu e Willump
+Olaf
+Orianna
+Ornn
+Pantheon
+Poppy
+Pyke
+Rakan
+Rammus
+Rek'Sai
+Rell
+Renekton
+Rengar
+Riven
+Rumble
+Ryze
+Samira
+Senna
+Seraphine
+Sett
+Shen
+Shyvana
+Singed
+Sion
+Sivir
+Skarner
+Smolder
+Sona
+Soraka
+Swain
+Sylas
+Syndra
+Taliyah
+Talon
+Teemo
+Thresh
+Tristana
+Tryndamere
+Twisted Fate
+Twitch
+Urgot
+Varus
+Vayne
+Veigar
+Vel'Koz
+Vex
+Vi
+Viego
+Viktor
+Vladimir
+Volibear
+Warwick
+Wukong
+Xayah
+Xin Zhao
+Yasuo
+Yone
+Yunara
+Yuumi
+Zed
+Zeri
+Ziggs
+Zilean
+Zoe
+Zyra
+""".strip().splitlines()
+
+
+    cards = ""
+
+    chaves_imagem = {
+        "Bardo": "Bard",
+        "Cho'Gath": "Chogath",
+        "Dr. Mundo": "DrMundo",
+        "Kai'Sa": "Kaisa",
+        "Kha'Zix": "Khazix",
+        "Kog'Maw": "KogMaw",
+        "K'Sante": "KSante",
+        "Nunu e Willump": "Nunu",
+        "Rek'Sai": "RekSai",
+        "Vel'Koz": "Velkoz",
+        "Wukong": "MonkeyKing"
+    }
+
+    for nome in lista_campeoes:
+        nome_seguro = escape(nome)
+
+        chave = chaves_imagem.get(
+            nome,
+            nome.replace(" ", "").replace(".", "")
+        )
+
+        if nome == "Norra":
+            imagem = "/static/norra.png"
+        else:
+            imagem = (
+                "https://ddragon.leagueoflegends.com/"
+                "cdn/16.23.1/img/champion/"
+                + chave + ".png"
+            )
+
+        cards += f"""
+        <div class="campeao-card"
+             data-nome="{nome.lower()}">
+            <img
+                class="campeao-imagem"
+                src="{imagem}"
+                alt="{nome_seguro}"
+                onerror="this.style.display='none'"
+            >
+            <h3>{nome_seguro}</h3>
+        </div>
+        """
+
+    conteudo = """
+
+        <div class="card">
+        <h2>⚔️ GALERIA DE CAMPEÕES</h2>
+    
+    <div class="card">
+        <h2>⚔️ GALERIA DE CAMPEÕES</h2>
+        <p>Todos os guerreiros do Wild Rift!</p>
+
+        <h3>__TOTAL__ campeões cadastrados</h3>
+
+        <input
+            type="text"
+            id="pesquisaCampeao"
+            class="busca-campeao"
+            placeholder="🔎 Pesquisar campeão..."
+            oninput="filtrarCampeoes()"
+        >
+
+        <div class="grade-campeoes" id="gradeCampeoes">
+            __CARDS__
+        </div>
+
+        <p id="semResultado" style="display:none;">
+            Nenhum campeão encontrado!
+        </p>
+    </div>
+
+    <script>
+    function filtrarCampeoes() {
+        let pesquisa = document
+            .getElementById("pesquisaCampeao")
+            .value.toLowerCase();
+
+        let cards = document.querySelectorAll(".campeao-card");
+        let encontrados = 0;
+
+        cards.forEach(function(card) {
+            let nome = card.dataset.nome;
+
+            if (nome.includes(pesquisa)) {
+                card.style.display = "block";
+                encontrados++;
+            } else {
+                card.style.display = "none";
+            }
+        });
+
+        document.getElementById("semResultado").style.display =
+            encontrados === 0 ? "block" : "none";
+    }
+    </script>
+    """
+
+    conteudo = conteudo.replace(
+        "__TOTAL__", str(len(lista_campeoes))
+    )
+
+    conteudo = conteudo.replace("__CARDS__", cards)
+
+    return pagina("Campeões", conteudo)
+
+
+
+# ENCICLOPÉDIA DE ITENS — catálogo de referência patch 7.3g
+CATALOGO_ITENS = """
+Capuz da Morte de Rabadon|3400|Magia
+Gume do Infinito|3400|Ataque
+Força da Trindade|3333|Ataque
+Ampulheta de Zhonya|3300|Magia
+Dança da Morte|3300|Ataque
+Lembranças do Lorde Dominik|3300|Ataque
+Ruptor Divino|3300|Ataque
+Anjo Guardião|3200|Defesa
+Armadura Sangrenta do Suserano|3200|Ataque
+Duplaguarda de Amaranto|3200|Defesa
+Sedenta por Sangue|3200|Ataque
+Sinal de Sterak|3200|Defesa
+Aurora e Crepúsculo|3100|Magia
+Cimitarra Mercurial|3100|Ataque
+Criafendas|3100|Magia
+Espada do Rei Destruído|3100|Ataque
+Força do Vendaval|3100|Ataque
+Hemodrenário|3100|Ataque
+Lança de Shojin|3100|Ataque
+Orbe do Infinito|3100|Magia
+Quebracascos|3100|Ataque
+Quebrapassos|3100|Ataque
+Rancor de Serylda|3100|Ataque
+A Coletora|3000|Ataque
+Abraço de Seraph|3000|Magia
+Arco-escudo Imortal|3000|Ataque
+Cajado do Arcanjo|3000|Magia
+Cajado do Vazio|3000|Magia
+Chuva de Canivete|3000|Ataque
+Colhedor de Essência|3000|Ataque
+Crepúsculo de Draktharr|3000|Ataque
+Criptoflora|3000|Magia
+Cutelo Negro|3000|Ataque
+Desespero Eterno|3000|Defesa
+Flechatroz de Yun Tal|3000|Ataque
+Hexoplaca Experimental|3000|Defesa
+Hidra Titânica|3000|Ataque
+Ímpeto Cósmico|3000|Magia
+Lâmina da Fúria de Guinsoo|3000|Ataque
+Lembrete Mortal|3000|Ataque
+Limiar da Noite|3000|Ataque
+Mandíbula de Malmortius|3000|Defesa
+Manopla dos Glacinatas|3000|Defesa
+Terminus|3000|Ataque
+Tormento de Liandry|3000|Magia
+Véu da Banshee|3000|Magia
+Céu Dividido|2900|Ataque
+Dente de Na'Shor|2900|Magia
+Eclipse|2900|Ataque
+Égide de Fogo Solar|2900|Defesa
+Faca de Statikk|2900|Ataque
+Hexótica C44|2900|Ataque
+Lâmina Fantasma de Youmuu|2900|Ataque
+Maldição Sanguessuga|2900|Ataque
+Manamune|2900|Ataque
+Mata-Cráquens|2900|Ataque
+Muramana|2900|Ataque
+Placa Gargolítica|2900|Defesa
+Armadura de Espinhos|2850|Defesa
+Armadura de Warmog|2850|Defesa
+Ápice da Tempestade|2800|Magia
+Coração de Aço|2800|Defesa
+Couraça do Defunto|2800|Defesa
+Eco de Luden|2800|Magia
+Força da Natureza|2800|Defesa
+Limite da Razão|2800|Defesa
+Perdição de Lich|2800|Magia
+Presa da Serpente|2800|Ataque
+Presságio de Randuin|2800|Defesa
+Resplendor Vazio|2800|Defesa
+Rookern Lamúrico|2800|Defesa
+Serrespada Quimiopunk|2800|Ataque
+Tocha de Chamas Negras|2800|Magia
+Cetro de Cristal de Rylai|2700|Magia
+Foco do Horizonte|2700|Magia
+Malevolência|2700|Magia
+Manto da Aurora|2700|Defesa
+Adagas Rápidas Navori|2650|Ataque
+Canhão Fumegante|2650|Ataque
+Dançarina Fantasma|2650|Ataque
+Dardos de Caça-Demônios|2650|Ataque
+Explocinturão Hextec|2650|Magia
+Furacão de Runaan|2650|Ataque
+Virtude Radiante|2650|Suporte
+Aproximação Invernal|2600|Defesa
+Bastão das Eras|2600|Magia
+Fimbulwinter|2600|Defesa
+Mandato Imperial|2600|Suporte
+Redenção|2600|Suporte
+Tridente da Oceânide|2600|Magia
+Coração Congelado|2550|Defesa
+Manto da Meia-noite|2550|Defesa
+Morellonomicon|2550|Magia
+Bênção de Mikael|2500|Suporte
+Eco Harmônico|2500|Suporte
+Hino Bélico de Shurelya|2500|Suporte
+Medalhão dos Solari de Ferro|2500|Suporte
+Juramento do Cavaleiro|2450|Suporte
+Redenção|2450|Suporte
+Armadilha de Yordle|2400|Suporte
+Cajado Aquafluxo|2400|Suporte
+Convergência de Zeke|2400|Suporte
+Diadema de Canções|2400|Suporte
+Ecos de Helia|2400|Suporte
+Máscara Abissal|2400|Defesa
+Tiara Sussurrante|2400|Suporte
+Turíbulo Ardente|2400|Suporte
+Armorcrusher Boots|2200|Botas
+Esmagadores Acorrentados|2200|Botas
+Grevas Bélicas|2200|Botas
+Mobilização Blindada|2200|Botas
+Sapatos Enfeitiçados|2200|Botas
+Immortal Treads|2000|Botas
+Lucidez Escarlate|2000|Botas
+Bastião da Montanha|500|Suporte
+Foice da Névoa Negra|500|Suporte
+Ladrão de Almas de Mejai|1800|Magia
+Barreira Verdejante|1600|Magia
+Espada G. p. C.|1500|Ataque
+Armaguarda da Caçadora|1400|Defesa
+Bastão Desnecessariamente Grande|1400|Magia
+Zelo|1400|Ataque
+Aljava Vespertina|1300|Ataque
+Máscara Assustadora|1300|Magia
+Boots of Dynamism|1200|Botas
+Botas de Mana|1200|Botas
+Botas Galvanizadas de Aço|1200|Botas
+Brasa de Bami|1200|Defesa
+Capítulo Perdido|1200|Magia
+Cetro Vampírico|1200|Ataque
+Grevas do Berserker|1200|Botas
+Hexdrinker|1200|Defesa
+Machado Termestre|1200|Ataque
+Martelo de Guerra de Caulfield|1200|Ataque
+Passos de Mercúrio|1200|Botas
+Punho de Jaurim|1200|Defesa
+Último Sussurro|1200|Ataque
+Alternador Hextec|1100|Magia
+Bandana de Mercúrio|1100|Defesa
+Capuz do Espectro|1100|Defesa
+Catalisador das Eras|1100|Defesa
+Carapaça do Vigia|1050|Defesa
+Ametista do Vazio|1000|Magia
+Botas Ionianas da Lucidez|1000|Botas
+Cinto do Gigante|1000|Defesa
+Colete Espinhoso|1000|Defesa
+Fago|1000|Ataque
+Gema Ardente|1000|Defesa
+Gluttonous Greaves|1000|Botas
+Proteção Glacial|1000|Defesa
+Punhal Serrilhado|1000|Ataque
+Cintilação Etérea|950|Magia
+Arco Recurvo|900|Ataque
+Capa Negatron|900|Defesa
+Cinzas do Destino|900|Magia
+Códex Demoníaco|900|Magia
+Cota de Malha|900|Defesa
+Couraça Lunar Alada|900|Defesa
+Espelho de Bandópolis|900|Suporte
+Orbe do Oblívio|900|Magia
+Chamado do Carrasco|800|Ataque
+Estilhaço de Kircheis|800|Ataque
+Fulgor|800|Ataque
+Picareta|800|Ataque
+Varinha Explosiva|800|Magia
+Ídolo Proibido|700|Suporte
+Couraça de Pano|500|Defesa
+Cristal de Rubi|500|Defesa
+Escudo Relicário|500|Suporte
+Espada Longa|500|Ataque
+Foice Espectral|500|Suporte
+Luvas da Pancadaria|500|Ataque
+Manto Anula-Magia|500|Defesa
+Tomo Amplificador|500|Magia
+Adaga|400|Ataque
+Botas da Velocidade|400|Botas
+Lágrima da Deusa|400|Magia
+Anel da Revelação|300|Magia
+""".strip().splitlines()
+
+# IDs dos ícones individuais confirmados nas fichas de cada item do WRMeta.
+ICONE_ITENS = {('Capuz da Morte de Rabadon', 3400): 2145, ('Gume do Infinito', 3400): 2245, ('Força da Trindade', 3333): 2244, ('Ampulheta de Zhonya', 3300): 2386, ('Dança da Morte', 3300): 2257, ('Lembranças do Lorde Dominik', 3300): 2278, ('Ruptor Divino', 3300): 2272, ('Anjo Guardião', 3200): 2259, ('Armadura Sangrenta do Suserano', 3200): 2378, ('Duplaguarda de Amaranto', 3200): 2362, ('Sedenta por Sangue', 3200): 2243, ('Sinal de Sterak', 3200): 2350, ('Aurora e Crepúsculo', 3100): 2185, ('Cimitarra Mercurial', 3100): 2297, ('Criafendas', 3100): 2168, ('Espada do Rei Destruído', 3100): 2242, ('Força do Vendaval', 3100): 2296, ('Hemodrenário', 3100): 2294, ('Lança de Shojin', 3100): 2281, ('Orbe do Infinito', 3100): 2158, ('Quebracascos', 3100): 2375, ('Quebrapassos', 3100): 2293, ('Rancor de Serylda', 3100): 2269, ('A Coletora', 3000): 2280, ('Abraço de Seraph', 3000): 2154, ('Arco-escudo Imortal', 3000): 2279, ('Cajado do Arcanjo', 3000): 2142, ('Cajado do Vazio', 3000): 2144, ('Chuva de Canivete', 3000): 2288, ('Colhedor de Essência', 3000): 2267, ('Crepúsculo de Draktharr', 3000): 2256, ('Criptoflora', 3000): 2187, ('Cutelo Negro', 3000): 2289, ('Desespero Eterno', 3000): 2803, ('Flechatroz de Yun Tal', 3000): 2238, ('Hexoplaca Experimental', 3000): 2806, ('Hidra Titânica', 3000): 2367, ('Ímpeto Cósmico', 3000): 2167, ('Lâmina da Fúria de Guinsoo', 3000): 2291, ('Lembrete Mortal', 3000): 2249, ('Limiar da Noite', 3000): 2161, ('Mandíbula de Malmortius', 3000): 2246, ('Manopla dos Glacinatas', 3000): 2150, ('Terminus', 3000): 2285, ('Tormento de Liandry', 3000): 2141, ('Véu da Banshee', 3000): 2186, ('Céu Dividido', 2900): 2287, ("Dente de Na'Shor", 2900): 2151, ('Eclipse', 2900): 2286, ('Égide de Fogo Solar', 2900): 2341, ('Faca de Statikk', 2900): 2240, ('Hexótica C44', 2900): 2237, ('Lâmina Fantasma de Youmuu', 2900): 2255, ('Maldição Sanguessuga', 2900): 2963, ('Manamune', 2900): 2262, ('Mata-Cráquens', 2900): 2292, ('Muramana', 2900): 2263, ('Placa Gargolítica', 2900): 2383, ('Armadura de Espinhos', 2850): 2348, ('Armadura de Warmog', 2850): 2344, ('Ápice da Tempestade', 2800): 2701, ('Coração de Aço', 2800): 2366, ('Couraça do Defunto', 2800): 2346, ('Eco de Luden', 2800): 2148, ('Força da Natureza', 2800): 2358, ('Limite da Razão', 2800): 2266, ('Perdição de Lich', 2800): 2143, ('Presa da Serpente', 2800): 2274, ('Presságio de Randuin', 2800): 2345, ('Resplendor Vazio', 2800): 2183, ('Rookern Lamúrico', 2800): 2373, ('Serrespada Quimiopunk', 2800): 2252, ('Tocha de Chamas Negras', 2800): 2804, ('Cetro de Cristal de Rylai', 2700): 2146, ('Foco do Horizonte', 2700): 2172, ('Malevolência', 2700): 2180, ('Manto da Aurora', 2700): 2361, ('Adagas Rápidas Navori', 2650): 2271, ('Canhão Fumegante', 2650): 2250, ('Dançarina Fantasma', 2650): 2260, ('Dardos de Caça-Demônios', 2650): 2239, ('Explocinturão Hextec', 2650): 2385, ('Furacão de Runaan', 2650): 2251, ('Virtude Radiante', 2650): 2377, ('Aproximação Invernal', 2600): 2355, ('Bastão das Eras', 2600): 2147, ('Fimbulwinter', 2600): 2356, ('Mandato Imperial', 2600): 2163, ('Redenção', 2600): 2179, ('Tridente da Oceânide', 2600): 2170, ('Coração Congelado', 2550): 2357, ('Manto da Meia-noite', 2550): 2363, ('Morellonomicon', 2550): 2149, ('Bênção de Mikael', 2500): 2387, ('Eco Harmônico', 2500): 2155, ('Hino Bélico de Shurelya', 2500): 2381, ('Medalhão dos Solari de Ferro', 2500): 2380, ('Juramento do Cavaleiro', 2450): 2379, ('Redenção', 2450): 2611, ('Armadilha de Yordle', 2400): 2374, ('Cajado Aquafluxo', 2400): 2160, ('Convergência de Zeke', 2400): 2372, ('Diadema de Canções', 2400): 2119, ('Ecos de Helia', 2400): 2188, ('Máscara Abissal', 2400): 2704, ('Tiara Sussurrante', 2400): 2118, ('Turíbulo Ardente', 2400): 2352, ('Armorcrusher Boots', 2200): 2418, ('Esmagadores Acorrentados', 2200): 2413, ('Grevas Bélicas', 2200): 2412, ('Mobilização Blindada', 2200): 2414, ('Sapatos Enfeitiçados', 2200): 2417, ('Immortal Treads', 2000): 2416, ('Lucidez Escarlate', 2000): 2415, ('Bastião da Montanha', 500): 2165, ('Foice da Névoa Negra', 500): 2164, ('Ladrão de Almas de Mejai', 1800): 2171, ('Barreira Verdejante', 1600): 2140, ('Espada G. p. C.', 1500): 2224, ('Armaguarda da Caçadora', 1400): 2130, ('Bastão Desnecessariamente Grande', 1400): 2124, ('Zelo', 1400): 2222, ('Aljava Vespertina', 1300): 2233, ('Máscara Assustadora', 1300): 2123, ('Boots of Dynamism', 1200): 2410, ('Botas de Mana', 1200): 2409, ('Botas Galvanizadas de Aço', 1200): 2406, ('Brasa de Bami', 1200): 2307, ('Capítulo Perdido', 1200): 2127, ('Cetro Vampírico', 1200): 2221, ('Grevas do Berserker', 1200): 2403, ('Hexdrinker', 1200): 2226, ('Machado Termestre', 1200): 2210, ('Martelo de Guerra de Caulfield', 1200): 2207, ('Passos de Mercúrio', 1200): 2405, ('Punho de Jaurim', 1200): 2326, ('Último Sussurro', 1200): 2225, ('Alternador Hextec', 1100): 2136, ('Bandana de Mercúrio', 1100): 2295, ('Capuz do Espectro', 1100): 2324, ('Catalisador das Eras', 1100): 2126, ('Carapaça do Vigia', 1050): 2323, ('Ametista do Vazio', 1000): 2129, ('Botas Ionianas da Lucidez', 1000): 2407, ('Cinto do Gigante', 1000): 2322, ('Colete Espinhoso', 1000): 2325, ('Fago', 1000): 2227, ('Gema Ardente', 1000): 2306, ('Gluttonous Greaves', 1000): 2408, ('Proteção Glacial', 1000): 2128, ('Punhal Serrilhado', 1000): 2209, ('Cintilação Etérea', 950): 2105, ('Arco Recurvo', 900): 2206, ('Capa Negatron', 900): 2309, ('Cinzas do Destino', 900): 2138, ('Códex Demoníaco', 900): 2108, ('Cota de Malha', 900): 2305, ('Couraça Lunar Alada', 900): 2327, ('Espelho de Bandópolis', 900): 2189, ('Orbe do Oblívio', 900): 2153, ('Chamado do Carrasco', 800): 2229, ('Estilhaço de Kircheis', 800): 2231, ('Fulgor', 800): 2122, ('Picareta', 800): 2235, ('Varinha Explosiva', 800): 2125, ('Ídolo Proibido', 700): 2120, ('Couraça de Pano', 500): 2301, ('Cristal de Rubi', 500): 2302, ('Escudo Relicário', 500): 2107, ('Espada Longa', 500): 2201, ('Foice Espectral', 500): 2111, ('Luvas da Pancadaria', 500): 2202, ('Manto Anula-Magia', 500): 2304, ('Tomo Amplificador', 500): 2104, ('Adaga', 400): 2204, ('Botas da Velocidade', 400): 2601, ('Lágrima da Deusa', 400): 2121, ('Anel da Revelação', 300): 2113}
+
+
+def descricao_item(nome, categoria):
+    nome_lower = nome.lower()
+
+    if categoria == "Botas":
+        return "Melhora a mobilidade ou concede um bônus especializado. A escolha depende da necessidade de velocidade, resistência ou utilidade."
+    if categoria == "Suporte":
+        return "Item voltado a proteger, fortalecer ou ajudar aliados. É especialmente útil para campeões de suporte e composições em equipe."
+    if categoria == "Defesa":
+        return "Item defensivo. Ajuda a sobreviver a dano inimigo; escolha conforme a ameaça principal, como dano físico, mágico ou lutas prolongadas."
+    if categoria == "Magia":
+        if any(p in nome_lower for p in ("void", "vazio", "morello", "orbe", "liandry", "banshee", "abissal")):
+            return "Item de poder mágico ou utilidade contra inimigos. Pode oferecer penetração, dano contínuo ou resposta a determinadas ameaças."
+        return "Item voltado a campeões que causam dano com habilidades. Pode aumentar poder de habilidade, mana, aceleração ou efeitos mágicos."
+    if any(p in nome_lower for p in ("crítico", "infinito", "canhão", "runaan", "navori", "statikk", "berserker", "furacão")):
+        return "Item ofensivo indicado para ataques básicos, velocidade de ataque ou acertos críticos."
+    if any(p in nome_lower for p in ("rei destruído", "sedenta", "vamp", "sangu", "hemo", "dren", "céu dividido")):
+        return "Item ofensivo com foco em sustentação, cura ou dano durante trocas e combates prolongados."
+    if any(p in nome_lower for p in ("serylda", "domin ik", "domin ik", "último sussurro", "lembrete", "serpente", "cutelo", "coletora")):
+        return "Item ofensivo útil para pressionar alvos, atravessar defesas ou reduzir a eficácia de determinadas proteções."
+    return "Item ofensivo para aumentar a pressão em combate. A utilidade exata depende dos atributos e do efeito único descritos na ficha do jogo."
+
+
+@app.route("/itens")
+def itens():
+    categoria_filtro = request.args.get("categoria", "Todos")
+    busca = request.args.get("busca", "").strip().lower()
+
+    lista = []
+    for linha in CATALOGO_ITENS:
+        partes = linha.split("|")
+        if len(partes) != 3:
+            continue
+        nome, preco, categoria = partes
+        if categoria_filtro != "Todos" and categoria != categoria_filtro:
+            continue
+        if busca and busca not in nome.lower() and busca not in categoria.lower():
+            continue
+        lista.append((nome, int(preco), categoria))
+
+    cards = ""
+    icones = {
+        "Ataque": "⚔️", "Magia": "🔮", "Defesa": "🛡️",
+        "Botas": "👢", "Suporte": "🤝"
+    }
+
+    for nome, preco, categoria in lista:
+        nome_html = escape(nome)
+        categoria_html = escape(categoria)
+        descricao = escape(descricao_item(nome, categoria))
+        id_icone = ICONE_ITENS.get((nome, preco))
+        imagem_item = (
+            f'<img class="item-imagem" src="https://wrmeta.net/icons/items/{id_icone}.webp" '
+            f'alt="Ícone de {nome_html}" loading="lazy" ' 
+            f'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'inline\';">'
+            if id_icone else ''
+        )
+        cards += f"""
+        <article class="item-card">
+            <div class="item-topo">
+                <div class="item-visual">{imagem_item}<span class="item-icone-fallback" style="display:{'none' if id_icone else 'inline'}">{icones.get(categoria, "🎒")}</span></div>
+                <span class="item-preco">{preco:,} ouro</span>
+            </div>
+            <h3>{nome_html}</h3>
+            <span class="item-categoria">{categoria_html}</span>
+            <p>{descricao}</p>
+        </article>
+        """
+
+    opcoes = ["Todos", "Ataque", "Magia", "Defesa", "Botas", "Suporte"]
+    botoes = ""
+    for cat in opcoes:
+        ativo = "ativo" if cat == categoria_filtro else ""
+        botoes += (
+            f'<a class="filtro-item {ativo}" '
+            f'href="/itens?categoria={cat}&busca={escape(busca)}">{cat}</a>'
+        )
+
+    conteudo = f"""
+    <div class="itens-container">
+        <h2>🎒 ENCICLOPÉDIA DE ITENS</h2>
+        <p>Catálogo de referência do Wild Rift — patch 7.3g</p>
+        <div class="itens-aviso">
+            Cada card usa o ícone individual do item. Preços e nomes foram organizados a partir de uma base comunitária.
+            As descrições abaixo são resumos por função/categoria; confira os
+            efeitos exatos e possíveis diferenças regionais na fonte consultada.
+        </div>
+
+        <form method="GET" action="/itens">
+            <input type="hidden" name="categoria" value="{escape(categoria_filtro)}">
+            <input name="busca" value="{escape(busca)}"
+                   placeholder="🔎 Pesquisar item ou categoria...">
+            <button type="submit">PESQUISAR</button>
+        </form>
+
+        <div class="filtros-itens">{botoes}</div>
+        <p><b>{len(lista)}</b> itens encontrados nesta seleção.</p>
+        <div class="grade-itens">{cards if cards else '<p>Nenhum item encontrado.</p>'}</div>
+
+        <div class="itens-fonte">
+            Fonte de consulta: <a href="https://wrmeta.net/pt-br/items/"
+            target="_blank" rel="noopener">WRMeta — catálogo de itens</a>.
+            Consulte também <a href="https://wildrifttools.com/items/"
+            target="_blank" rel="noopener">Wild Rift Tools</a>.
+        </div>
+    </div>
+
+    <style>
+        .itens-container {{ max-width: 950px; margin: auto; }}
+        .itens-aviso, .itens-fonte {{
+            border: 2px solid black; border-radius: 10px;
+            padding: 13px; margin: 15px 0; background: rgba(45,12,75,.78);
+            color: white; font-size: 13px; line-height: 1.5;
+        }}
+        .itens-fonte a {{ color: #d7b2ff; }}
+        .filtros-itens {{ display:flex; flex-wrap:wrap; gap:8px; margin:15px 0; }}
+        .filtro-item {{
+            display:inline-block; color:white; text-decoration:none;
+            background:#5b168f; border:2px solid black; border-radius:8px;
+            padding:9px 12px;
+        }}
+        .filtro-item.ativo {{ background:#8535e8; }}
+        .grade-itens {{
+            display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+            gap:12px;
+        }}
+        .item-card {{
+            border:2px solid black; border-radius:11px; padding:14px;
+            background:rgba(35,10,55,.88); color:white;
+        }}
+        .item-card h3 {{ color:#bd83ff; margin:10px 0 6px; }}
+        .item-card p {{ line-height:1.45; font-size:14px; }}
+        .item-topo {{ display:flex; justify-content:space-between; align-items:center; }}
+        .item-visual {{ width:58px; height:58px; display:flex; align-items:center; justify-content:center; }}
+        .item-imagem {{ width:58px; height:58px; object-fit:contain; border-radius:9px; border:1px solid #7e42b7; background:#160923; }}
+        .item-icone-fallback {{ font-size:27px; }}
+        .item-preco {{ color:#e0c7ff; font-weight:bold; }}
+        .item-categoria {{
+            display:inline-block; padding:4px 8px; border-radius:6px;
+            background:#5b168f; border:1px solid black; font-size:12px;
+        }}
+    </style>
+    """
+
+    return pagina("Itens", conteudo)
+
+
+
+# BUILDS DOS CAMPEOES
+@app.route("/builds")
+def builds():
+    # Todos os ícones desta página são arquivos locais em static/builds/.
+    # Assim, a página não depende de servidores externos para exibir as imagens.
+    conteudo = """
+    <div class="build-container">
+        <h2>BUILDS WILD RIFT 😈</h2>
+        <p>Escolha sua estratégia e domine a arena!</p>
+
+        <div class="build-campeao">
+            <img class="build-campeao-img" src="/static/builds/amumu.svg"
+                 alt="Ilustração do Amumu">
+            <h2>AMUMU</h2>
+            <h3>SELVA — TANQUE</h3>
+            <p>Build de referência — Patch 7.3g</p>
+        </div>
+
+        <div class="build-secao">
+            <h3>⚔️ ITENS PRINCIPAIS</h3>
+            <div class="build-lista">
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/egide-fogo-solar.svg" alt="Ícone ilustrado de Égide de Fogo Solar">
+                    <b>Égide de Fogo Solar</b>
+                    <small>Vida, armadura e dano em área</small>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/armadura-espinhos.svg" alt="Ícone ilustrado de Armadura de Espinhos">
+                    <b>Armadura de Espinhos</b>
+                    <small>Armadura e reflexão de dano</small>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/rookern.svg" alt="Ícone ilustrado de Rookern Kaênico">
+                    <b>Rookern Kaênico</b>
+                    <small>Vida e proteção mágica</small>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/passos-mercurio.svg" alt="Ícone ilustrado de Passos de Mercúrio">
+                    <b>Passos de Mercúrio</b>
+                    <small>Resistência mágica e tenacidade</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="build-secao">
+            <h3>🔮 RUNAS</h3>
+            <div class="build-lista">
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/suserano-gelo.svg" alt="Ícone ilustrado de Suserano do Gelo">
+                    <b>Suserano do Gelo</b>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/coragem-colosso.svg" alt="Ícone ilustrado de Coragem do Colosso">
+                    <b>Coragem do Colosso</b>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/segundo-vento.svg" alt="Ícone ilustrado de Segundo Vento">
+                    <b>Segundo Vento</b>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/crescimento-excessivo.svg" alt="Ícone ilustrado de Crescimento Excessivo">
+                    <b>Crescimento Excessivo</b>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/cacador-incansavel.svg" alt="Ícone ilustrado de Caçador Incansável">
+                    <b>Caçador Incansável</b>
+                </div>
+            </div>
+        </div>
+
+        <div class="build-secao">
+            <h3>✨ FEITIÇOS</h3>
+            <div class="build-lista">
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/flash.svg" alt="Ícone ilustrado do feitiço Flash">
+                    <b>Flash</b>
+                    <small>Teleporte curto</small>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="/static/builds/golpear.svg" alt="Ícone ilustrado do feitiço Golpear">
+                    <b>Golpear</b>
+                    <small>Dano contra monstros</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="build-secao">
+            <h3>📈 ORDEM DAS HABILIDADES</h3>
+            <div class="build-habilidades">
+                <div class="build-habilidade">
+                    <img src="/static/builds/amumu-e.svg" alt="Ícone ilustrado de Chilique">
+                    <span><b>1º E</b> — Chilique</span>
+                </div>
+                <div class="build-habilidade">
+                    <img src="/static/builds/amumu-q.svg" alt="Ícone ilustrado de Lançar Bandagem">
+                    <span><b>2º Q</b> — Lançar Bandagem</span>
+                </div>
+                <div class="build-habilidade">
+                    <img src="/static/builds/amumu-w.svg" alt="Ícone ilustrado de Desespero">
+                    <span><b>3º W</b> — Desespero</span>
+                </div>
+                <div class="build-habilidade">
+                    <img src="/static/builds/amumu-r.svg" alt="Ícone ilustrado de Maldição da Múmia Triste">
+                    <span><b>Prioridade</b> — Ultimate sempre que disponível</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="build-secao">
+            <h3>💡 DICA DE JOGO</h3>
+            <p>Use sua iniciação para alcançar vários inimigos e ajudar sua equipe nas lutas por objetivos.</p>
+        </div>
+
+        <p class="build-aviso">Build de referência comunitária. As escolhas podem mudar conforme o patch e a composição inimiga.</p>
+        <p class="build-fontes">Ícones ilustrativos locais criados para o League Of Desgraça.</p>
+    </div>
+
+    <style>
+        .build-container { color:white; max-width:850px; margin:auto; }
+        .build-campeao { border:2px solid black; border-radius:15px; padding:22px; margin:20px 0; background:rgba(45,12,75,.75); text-align:center; }
+        .build-campeao-img { width:116px; height:116px; object-fit:contain; border-radius:16px; border:2px solid #9b55ed; background:#170925; }
+        .build-secao { border:2px solid black; border-radius:12px; padding:18px; margin:18px 0; background:rgba(35,10,55,.75); }
+        .build-secao h3 { color:white; margin-top:0; }
+        .build-lista { display:flex; flex-wrap:wrap; gap:12px; }
+        .build-item { background:#5b168f; border:2px solid black; border-radius:10px; padding:12px; flex:1 1 135px; min-width:0; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
+        .build-icone-img { width:76px; height:76px; object-fit:contain; border-radius:10px; background:rgba(10,4,20,.45); }
+        .build-item small { color:#e7d5ff; font-size:12px; line-height:1.35; }
+        .build-habilidade { display:flex; align-items:center; gap:12px; background:#5b168f; border:2px solid black; border-radius:8px; padding:10px; margin:8px 0; min-height:66px; }
+        .build-habilidade img { width:58px; height:58px; object-fit:contain; border-radius:8px; flex-shrink:0; background:#170925; }
+        .build-aviso,.build-fontes { color:#ddd; font-size:12px; text-align:center; }
+    </style>
+    """
+    return pagina("Builds", conteudo)
+
+
+
+
+
+# ==========================================================
+# CHAT GLOBAL
+# ==========================================================
+
+@app.route("/chat")
+def chat():
+    if "usuario" not in session:
+        return redirect("/login")
+
+    conteudo = """
+    <div class="card">
+        <h2>💬 CHAT GLOBAL</h2>
+        <p>Converse com os jogadores da comunidade em tempo real.</p>
+        <div id="chat-mensagens" style="
+            height:360px; overflow-y:auto; padding:12px;
+            background:#090711; border:1px solid #8545c9;
+            border-radius:10px; margin:15px 0;">
+            Carregando mensagens...
+        </div>
+        <form id="chat-form">
+            <input id="chat-texto" maxlength="500"
+                   placeholder="Escreva sua mensagem..." required>
+            <button type="submit">ENVIAR</button>
+        </form>
+        <p id="chat-status" style="color:#c38aff;"></p>
+    </div>
+
+    <script>
+    const caixaChat = document.getElementById("chat-mensagens");
+    const formularioChat = document.getElementById("chat-form");
+    const campoChat = document.getElementById("chat-texto");
+    const statusChat = document.getElementById("chat-status");
+    let ultimoIdChat = 0;
+
+    async function carregarChat() {
+        try {
+            const resposta = await fetch("/api/chat");
+            if (!resposta.ok) throw new Error("Falha ao carregar");
+            const mensagens = await resposta.json();
+            const estavaNoFim =
+                caixaChat.scrollTop + caixaChat.clientHeight >=
+                caixaChat.scrollHeight - 40;
+
+            caixaChat.replaceChildren();
+            if (mensagens.length === 0) {
+                caixaChat.textContent = "Ainda não há mensagens. Seja o primeiro!";
+            }
+
+            for (const item of mensagens) {
+                const linha = document.createElement("div");
+                linha.style.cssText =
+                    "padding:8px 4px;border-bottom:1px solid #39234f;";
+                const cabecalho = document.createElement("strong");
+                cabecalho.style.color = "#c38aff";
+                cabecalho.textContent = item.usuario + " · " + item.hora;
+                const texto = document.createElement("div");
+                texto.style.whiteSpace = "pre-wrap";
+                texto.textContent = item.mensagem;
+                linha.append(cabecalho, texto);
+                caixaChat.appendChild(linha);
+            }
+
+            if (estavaNoFim || mensagens.some(m => m.id > ultimoIdChat)) {
+                caixaChat.scrollTop = caixaChat.scrollHeight;
+            }
+            if (mensagens.length) {
+                ultimoIdChat = mensagens[mensagens.length - 1].id;
+            }
+        } catch (erro) {
+            caixaChat.textContent = "Não foi possível carregar o chat.";
+        }
+    }
+
+    formularioChat.addEventListener("submit", async function(evento) {
+        evento.preventDefault();
+        const mensagem = campoChat.value.trim();
+        if (!mensagem) return;
+        statusChat.textContent = "Enviando...";
+        try {
+            const resposta = await fetch("/api/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({mensagem: mensagem})
+            });
+            const dados = await resposta.json();
+            if (!resposta.ok) throw new Error(dados.erro || "Erro ao enviar");
+            campoChat.value = "";
+            statusChat.textContent = "";
+            await carregarChat();
+        } catch (erro) {
+            statusChat.textContent = erro.message;
+        }
+    });
+
+    carregarChat();
+    setInterval(carregarChat, 2500);
+    </script>
+    """
+    return pagina("Chat Global", conteudo)
+
+
+@app.route("/api/chat", methods=["GET", "POST"])
+def api_chat():
+    if "usuario" not in session:
+        return jsonify({"erro": "Faça login para usar o chat."}), 401
+
+    banco = conectar()
+
+    if request.method == "POST":
+        dados = request.get_json(silent=True) or {}
+        mensagem = str(dados.get("mensagem", "")).strip()
+        if not mensagem:
+            banco.close()
+            return jsonify({"erro": "Digite uma mensagem."}), 400
+        if len(mensagem) > 500:
+            banco.close()
+            return jsonify({"erro": "A mensagem pode ter no máximo 500 caracteres."}), 400
+
+        banco.execute(
+            "INSERT INTO mensagens_chat (usuario, mensagem) VALUES (?, ?)",
+            (session["usuario"], mensagem)
+        )
+        banco.commit()
+
+    linhas = banco.execute("""
+        SELECT id, usuario, mensagem,
+               strftime('%H:%M', criada_em)
+        FROM mensagens_chat
+        ORDER BY id DESC
+        LIMIT 100
+    """).fetchall()
+    banco.close()
+
+    linhas.reverse()
+    return jsonify([
+        {"id": item[0], "usuario": item[1],
+         "mensagem": item[2], "hora": item[3]}
+        for item in linhas
+    ])
+
+
+# ==========================================================
+# ÁREA EXCLUSIVA DO DESENVOLVEDOR
+# ==========================================================
+
+def desenvolvedor_logado():
+    usuario_configurado = os.environ.get("DEVELOPER_USER", "").strip()
+    return bool(usuario_configurado) and session.get("desenvolvedor") == usuario_configurado
+
+
+def verificar_senha_desenvolvedor(senha, hash_salvo):
+    try:
+        algoritmo, iteracoes, salt_txt, hash_txt = hash_salvo.split("$", 3)
+        if algoritmo != "pbkdf2_sha256":
+            return False
+        salt = base64.urlsafe_b64decode(salt_txt + "=" * (-len(salt_txt) % 4))
+        esperado = base64.urlsafe_b64decode(hash_txt + "=" * (-len(hash_txt) % 4))
+        calculado = hashlib.pbkdf2_hmac(
+            "sha256", senha.encode("utf-8"), salt, int(iteracoes)
+        )
+        return secrets.compare_digest(calculado, esperado)
+    except Exception:
+        return False
+
+
+@app.route("/desenvolvedor/login", methods=["GET", "POST"])
+def desenvolvedor_login():
+    if desenvolvedor_logado():
+        return redirect("/desenvolvedor")
+
+    if request.method == "POST":
+        usuario = request.form.get("usuario", "").strip()
+        senha = request.form.get("senha", "")
+        banco = conectar()
+        conta = banco.execute(
+            "SELECT senha_hash FROM desenvolvedores WHERE usuario = ?",
+            (usuario,)
+        ).fetchone()
+        banco.close()
+
+        if conta and verificar_senha_desenvolvedor(senha, conta[0]):
+            session["desenvolvedor"] = usuario
+            return redirect("/desenvolvedor")
+
+        return pagina("Acesso restrito", """
+        <div class="card">
+            <h2>Usuário ou senha incorretos.</h2>
+            <a class="botao" href="/desenvolvedor/login">TENTAR NOVAMENTE</a>
+        </div>
+        """)
+
+    conteudo = """
+    <div class="card">
+        <h2>👑 ACESSO DO DESENVOLVEDOR</h2>
+        <form method="POST">
+            <label>Usuário:</label>
+            <input name="usuario" required autocomplete="username">
+            <label>Senha:</label>
+            <input type="password" name="senha" required
+                   autocomplete="current-password">
+            <button type="submit">ENTRAR NO PAINEL</button>
+        </form>
+    </div>
+    """
+    return pagina("Login do Desenvolvedor", conteudo)
+
+
+@app.route("/desenvolvedor")
+def painel_desenvolvedor():
+    if not desenvolvedor_logado():
+        return redirect("/desenvolvedor/login")
+
+    banco = conectar()
+    lista = banco.execute("""
+        SELECT id, usuario, nick, elo, vitorias, derrotas
+        FROM jogadores ORDER BY id DESC
+    """).fetchall()
+    total_mensagens = banco.execute(
+        "SELECT COUNT(*) FROM mensagens_chat"
+    ).fetchone()[0]
+    banco.close()
+
+    conteudo = f"""
+    <div class="card">
+        <h2>👑 PAINEL DO DESENVOLVEDOR</h2>
+        <p>Contas cadastradas: <b>{len(lista)}</b></p>
+        <p>Mensagens no chat: <b>{total_mensagens}</b></p>
+        <a class="botao" href="/chat">ABRIR CHAT</a>
+        <a class="botao" href="/desenvolvedor/sair">SAIR DO PAINEL</a>
+        <form method="POST" action="/desenvolvedor/limpar-chat"
+              onsubmit="return confirm('Apagar todas as mensagens do chat?');">
+            <button type="submit">APAGAR TODAS AS MENSAGENS DO CHAT</button>
+        </form>
+    </div>
+    <div class="card">
+        <h2>👥 GERENCIAR JOGADORES</h2>
+    """
+
+    if not lista:
+        conteudo += "<p>Nenhum jogador cadastrado.</p>"
+
+    for jogador in lista:
+        jogador_id, usuario, nick, elo, vitorias, derrotas = jogador
+        usuario_html = escape(usuario)
+        nick_html = escape(nick or "")
+        elo_html = escape(elo or "Sem elo")
+        conteudo += f"""
+        <div class="jogador">
+            <h3>{usuario_html} (ID {jogador_id})</h3>
+            <form method="POST" action="/desenvolvedor/editar/{jogador_id}">
+                <label>Nick:</label>
+                <input name="nick" maxlength="40" value="{nick_html}">
+                <label>Elo:</label>
+                <input name="elo" maxlength="40" value="{elo_html}">
+                <label>Vitórias:</label>
+                <input type="number" name="vitorias" min="0"
+                       value="{max(0, vitorias or 0)}">
+                <label>Derrotas:</label>
+                <input type="number" name="derrotas" min="0"
+                       value="{max(0, derrotas or 0)}">
+                <button type="submit">SALVAR ALTERAÇÕES</button>
+            </form>
+            <form method="POST" action="/desenvolvedor/excluir/{jogador_id}"
+                  onsubmit="return confirm('Excluir a conta {usuario_html}? Esta ação não pode ser desfeita.');">
+                <button type="submit"
+                        style="background:#9e2020;">EXCLUIR CONTA</button>
+            </form>
+        </div>
+        """
+    conteudo += "</div>"
+    return pagina("Painel do Desenvolvedor", conteudo)
+
+
+@app.route("/desenvolvedor/editar/<int:jogador_id>", methods=["POST"])
+def desenvolvedor_editar(jogador_id):
+    if not desenvolvedor_logado():
+        return redirect("/desenvolvedor/login")
+
+    nick = request.form.get("nick", "").strip()[:40]
+    elo = request.form.get("elo", "").strip()[:40]
+    try:
+        vitorias = max(0, min(1000000, int(request.form.get("vitorias", 0))))
+        derrotas = max(0, min(1000000, int(request.form.get("derrotas", 0))))
+    except (TypeError, ValueError):
+        return redirect("/desenvolvedor")
+
+    banco = conectar()
+    banco.execute("""
+        UPDATE jogadores
+        SET nick=?, elo=?, vitorias=?, derrotas=?
+        WHERE id=?
+    """, (nick, elo or "Sem elo", vitorias, derrotas, jogador_id))
+    banco.commit()
+    banco.close()
+    return redirect("/desenvolvedor")
+
+
+@app.route("/desenvolvedor/excluir/<int:jogador_id>", methods=["POST"])
+def desenvolvedor_excluir(jogador_id):
+    if not desenvolvedor_logado():
+        return redirect("/desenvolvedor/login")
+
+    banco = conectar()
+    banco.execute("DELETE FROM jogadores WHERE id=?", (jogador_id,))
+    banco.commit()
+    banco.close()
+    return redirect("/desenvolvedor")
+
+
+@app.route("/desenvolvedor/limpar-chat", methods=["POST"])
+def desenvolvedor_limpar_chat():
+    if not desenvolvedor_logado():
+        return redirect("/desenvolvedor/login")
+
+    banco = conectar()
+    banco.execute("DELETE FROM mensagens_chat")
+    banco.commit()
+    banco.close()
+    return redirect("/desenvolvedor")
+
+
+@app.route("/desenvolvedor/sair")
+def desenvolvedor_sair():
+    session.pop("desenvolvedor", None)
+    return redirect("/desenvolvedor/login")
+
+
+# SAIR
+@app.route("/sair")
+def sair():
+    session.clear()
+    return redirect("/")
+
+
+
+# INICIAR SERVIDOR
+# O Gunicorn importa este módulo sem executar o bloco __main__.
+# Por isso, inicializamos as tabelas ao carregar a aplicação.
+criar_banco()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+
+ 
