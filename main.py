@@ -136,7 +136,11 @@ def criar_banco():
     dev_hash = os.environ.get("DEVELOPER_PASSWORD_HASH", "").strip()
     if dev_usuario and dev_hash:
         banco.execute(
-            "INSERT OR IGNORE INTO desenvolvedores (usuario, senha_hash) VALUES (?, ?)",
+            """
+            INSERT INTO desenvolvedores (usuario, senha_hash)
+            VALUES (?, ?)
+            ON CONFLICT(usuario) DO UPDATE SET senha_hash = excluded.senha_hash
+            """,
             (dev_usuario, dev_hash)
         )
 
