@@ -7,6 +7,11 @@ import hashlib
 import base64
 import re
 import smtplib
+import json
+import time
+import unicodedata
+from urllib.request import Request, urlopen
+from urllib.parse import quote
 from email.message import EmailMessage
 from datetime import datetime, timedelta
 from markupsafe import escape
@@ -1198,7 +1203,8 @@ Zyra
             )
 
         cards += f"""
-        <div class="campeao-card"
+        <a class="campeao-card"
+             href="/campeao/{quote(nome)}"
              data-nome="{nome.lower()}">
             <img
                 class="campeao-imagem"
@@ -1207,7 +1213,8 @@ Zyra
                 onerror="this.style.display='none'"
             >
             <h3>{nome_seguro}</h3>
-        </div>
+            <small>VER PERFIL DO CAMPEÃO ›</small>
+        </a>
         """
 
     conteudo = """
@@ -1262,6 +1269,11 @@ Zyra
             encontrados === 0 ? "block" : "none";
     }
     </script>
+    <style>
+    .campeao-card { color:inherit; text-decoration:none; cursor:pointer; display:block; }
+    .campeao-card small { display:block; margin:8px 0 12px; color:#d8b5ff; font-size:11px; font-weight:bold; }
+    .campeao-card:hover { transform:translateY(-3px); filter:brightness(1.15); }
+    </style>
     """
 
     conteudo = conteudo.replace(
@@ -1271,6 +1283,214 @@ Zyra
     conteudo = conteudo.replace("__CARDS__", cards)
 
     return pagina("Campeões", conteudo)
+
+
+
+# PERFIL INDIVIDUAL DO CAMPEÃO
+_CACHE_ESTATISTICAS = {"dados": None, "atualizado_em": 0}
+
+
+def normalizar_nome_campeao(nome):
+    texto = unicodedata.normalize("NFKD", str(nome))
+    texto = "".join(letra for letra in texto if not unicodedata.combining(letra))
+    return re.sub(r"[^a-z0-9]", "", texto.lower())
+
+
+def slug_campeao(nome):
+    especiais = {
+        "Bardo": "bard",
+        "Cho'Gath": "chogath",
+        "Dr. Mundo": "dr-mundo",
+        "Kai'Sa": "kaisa",
+        "Kha'Zix": "khazix",
+        "Kog'Maw": "kogmaw",
+        "K'Sante": "ksante",
+        "Nunu e Willump": "nunu-willump",
+        "Rek'Sai": "reksai",
+        "Vel'Koz": "velkoz",
+        "Wukong": "wukong"
+    }
+    if nome in especiais:
+        return especiais[nome]
+    texto = unicodedata.normalize("NFKD", nome)
+    texto = "".join(letra for letra in texto if not unicodedata.combining(letra))
+    texto = re.sub(r"[^a-zA-Z0-9]+", "-", texto).strip("-").lower()
+    return texto
+
+
+def carregar_estatisticas_campeoes():
+    """Lê o snapshot público diário do servidor chinês; mantém cache por 30 min."""
+    agora = time.time()
+    if (_CACHE_ESTATISTICAS["dados"] is not None
+            and agora - _CACHE_ESTATISTICAS["atualizado_em"] < 1800):
+        return _CACHE_ESTATISTICAS["dados"]
+
+    url = "https://ry2x.github.io/WildRift-Merged-Stats-Data/heroStats.json"
+    requisicao = Request(url, headers={"User-Agent": "LeagueOfDesgraca/1.0"})
+    with urlopen(requisicao, timeout=7) as resposta:
+        dados = json.loads(resposta.read().decode("utf-8"))
+
+    if not isinstance(dados, dict) or not isinstance(dados.get("data"), dict):
+        raise ValueError("Formato inesperado da fonte de estatísticas.")
+
+    _CACHE_ESTATISTICAS["dados"] = dados
+    _CACHE_ESTATISTICAS["atualizado_em"] = agora
+    return dados
+
+
+@app.route("/campeao/<nome>")
+def perfil_campeao(nome):
+    nome = nome.strip()
+    if not nome or len(nome) > 50:
+        return pagina("Campeão não encontrado", '<div class="card"><h2>Campeão inválido.</h2><a href="/campeoes">Voltar à galeria</a></div>')
+
+    nomes_oficiais = {
+        "Bardo": "Bard",
+        "Cho'Gath": "Chogath",
+        "Dr. Mundo": "DrMundo",
+        "Kai'Sa": "Kaisa",
+        "Kha'Zix": "Khazix",
+        "Kog'Maw": "KogMaw",
+        "K'Sante": "KSante",
+        "Nunu e Willump": "Nunu",
+        "Rek'Sai": "RekSai",
+        "Vel'Koz": "Velkoz",
+        "Wukong": "MonkeyKing"
+    }
+    chave = nomes_oficiais.get(nome, nome.replace(" ", "").replace(".", ""))
+    nome_html = escape(nome)
+    imagem = ("/static/norra.png" if nome == "Norra" else
+              "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/" + chave + ".png")
+    slug = slug_campeao(nome)
+    url_build = "https://wrmeta.net/pt-br/champions/" + slug + "/build/"
+
+    papeis = {
+        "top": "Barão", "jungle": "Selva", "mid": "Meio",
+        "ad": "Atirador", "support": "Suporte"
+    }
+    linhas_stats = []
+    data_stats = "Não disponível"
+    erro_stats = False
+
+    aliases_stats = {
+        "Bardo": "Bard", "Cho'Gath": "Chogath", "Dr. Mundo": "DrMundo",
+        "Kai'Sa": "Kaisa", "Kha'Zix": "Khazix", "Kog'Maw": "KogMaw",
+        "K'Sante": "KSante", "Nunu e Willump": "Nunu",
+        "Rek'Sai": "RekSai", "Vel'Koz": "Velkoz", "Wukong": "MonkeyKing"
+    }
+    nome_stats = aliases_stats.get(nome, nome)
+    alvo = normalizar_nome_campeao(nome_stats)
+
+    try:
+        dados_stats = carregar_estatisticas_campeoes()
+        data_stats = str(dados_stats.get("date", "Data não informada"))[:10]
+        ranking = dados_stats.get("data", {}).get("diamond_plus", {})
+        for rota, registros in ranking.items():
+            if not isinstance(registros, list):
+                continue
+            for registro in registros:
+                if normalizar_nome_campeao(registro.get("id", "")) == alvo:
+                    linhas_stats.append({
+                        "rota": papeis.get(rota, rota.title()),
+                        "vitoria": registro.get("win_rate_percent", "—"),
+                        "escolha": registro.get("appear_rate_percent", "—"),
+                        "banimento": registro.get("forbid_rate_percent", "—"),
+                        "forca": registro.get("strength_level")
+                    })
+        linhas_stats.sort(key=lambda item: list(papeis.values()).index(item["rota"])
+                          if item["rota"] in papeis.values() else 99)
+    except Exception:
+        erro_stats = True
+
+    if linhas_stats:
+        cards_stats = ""
+        for item in linhas_stats:
+            nivel = item["forca"]
+            tier = ("S+" if nivel == 0 else "S" if nivel == 1 else
+                    "A" if nivel == 2 else "B" if nivel == 3 else
+                    "C" if nivel == 4 else "—")
+            cards_stats += f"""
+            <div class="campeao-stat-linha">
+                <b>{escape(item['rota'])}</b>
+                <span>Vitória <strong>{escape(str(item['vitoria']))}</strong></span>
+                <span>Escolha <strong>{escape(str(item['escolha']))}</strong></span>
+                <span>Banimento <strong>{escape(str(item['banimento']))}</strong></span>
+                <span>Força <strong>{tier}</strong></span>
+            </div>
+            """
+        bloco_stats = f"""
+        <section class="campeao-detalhe-secao">
+            <h2>📊 ESTATÍSTICAS — DIAMANTE+</h2>
+            {cards_stats}
+            <p class="campeao-nota">Dados ranqueados do servidor chinês. Atualização informada pela fonte: {escape(data_stats)}.</p>
+        </section>
+        """
+    elif erro_stats:
+        bloco_stats = """
+        <section class="campeao-detalhe-secao">
+            <h2>📊 ESTATÍSTICAS</h2>
+            <p>Não foi possível carregar os dados agora. Tente novamente mais tarde.</p>
+            <p class="campeao-nota">A fonte é externa e pode ficar temporariamente indisponível.</p>
+        </section>
+        """
+    else:
+        bloco_stats = f"""
+        <section class="campeao-detalhe-secao">
+            <h2>📊 ESTATÍSTICAS</h2>
+            <p>Não há registro deste campeão na tabela Diamante+ da fonte nesta atualização.</p>
+            <p class="campeao-nota">Dados do servidor chinês · referência: {escape(data_stats)}.</p>
+        </section>
+        """
+
+    conteudo = f"""
+    <div class="campeao-detalhe">
+        <a class="campeao-voltar" href="/campeoes">‹ VOLTAR À GALERIA</a>
+        <section class="campeao-detalhe-hero">
+            <img src="{imagem}" alt="{nome_html}" onerror="this.style.display='none'">
+            <div>
+                <p class="campeao-etiqueta">ENCICLOPÉDIA DE CAMPEÕES</p>
+                <h1>{nome_html}</h1>
+                <p>Builds, desempenho competitivo e informações para preparar sua próxima partida.</p>
+            </div>
+        </section>
+
+        <section class="campeao-detalhe-secao">
+            <h2>⚔️ BUILDS RECOMENDADAS</h2>
+            <p>Consulte a configuração atual de itens, runas, feitiços e ordem de habilidades deste campeão.</p>
+            <a class="campeao-build-link" href="{url_build}" target="_blank" rel="noopener noreferrer">
+                VER BUILD, RUNAS E ITENS ATUALIZADOS ↗
+            </a>
+            <p class="campeao-nota">A recomendação é fornecida pelo WR-META. Confira a versão do jogo e adapte os itens à partida.</p>
+        </section>
+
+        {bloco_stats}
+
+        <section class="campeao-detalhe-secao">
+            <h2>🧭 COMO INTERPRETAR</h2>
+            <p><b>Taxa de vitória:</b> percentual de partidas vencidas.</p>
+            <p><b>Taxa de escolha:</b> frequência com que o campeão é selecionado.</p>
+            <p><b>Taxa de banimento:</b> frequência com que o campeão é banido.</p>
+            <p class="campeao-nota">As estatísticas são do servidor chinês, no ranque Diamante+, e podem diferir bastante do meta brasileiro.</p>
+        </section>
+        <p class="campeao-fontes">Fontes: Tencent / base pública de estatísticas Wild Rift e WR-META. O League Of Desgraça não é afiliado à Riot Games.</p>
+    </div>
+    <style>
+    .campeao-detalhe { max-width:950px; margin:auto; color:#fff; }
+    .campeao-voltar { display:inline-block; margin:8px 0 16px; color:#fff; font-weight:bold; text-decoration:none; }
+    .campeao-detalhe-hero { display:flex; align-items:center; gap:22px; padding:20px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }
+    .campeao-detalhe-hero img { width:145px; height:145px; object-fit:cover; border-radius:12px; border:2px solid #000; }
+    .campeao-detalhe-hero h1 { margin:5px 0; font-size:30px; }
+    .campeao-etiqueta,.campeao-nota,.campeao-fontes { color:#d9c4eb; font-size:12px; }
+    .campeao-detalhe-secao { margin:18px 0; padding:18px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }
+    .campeao-detalhe-secao h2 { margin-top:0; }
+    .campeao-build-link { display:inline-block; padding:12px 16px; margin:8px 0; background:#050505; color:#fff; border:2px solid #000; border-radius:8px; text-decoration:none; font-weight:bold; }
+    .campeao-stat-linha { display:grid; grid-template-columns:1.1fr repeat(4,1fr); gap:8px; padding:12px 8px; margin:8px 0; background:#1a1023; border:1px solid #080808; border-radius:8px; font-size:13px; }
+    .campeao-stat-linha span { display:flex; flex-direction:column; gap:4px; }
+    .campeao-stat-linha strong { color:#e0bdff; }
+    @media(max-width:650px) { .campeao-detalhe-hero { align-items:flex-start; gap:12px; padding:13px; } .campeao-detalhe-hero img { width:92px; height:92px; } .campeao-detalhe-hero h1 { font-size:23px; } .campeao-stat-linha { grid-template-columns:repeat(2,1fr); } }
+    </style>
+    """
+    return pagina(nome + " — Campeão", conteudo)
 
 
 
