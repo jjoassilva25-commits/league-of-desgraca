@@ -1239,9 +1239,13 @@ Zyra
                 + chave + ".png"
             )
 
+        url_perfil = "/campeao/" + quote(nome, safe="")
         cards += f"""
         <a class="campeao-card"
-             href="/campeao/{quote(nome, safe='')}"
+             href="{url_perfil}"
+             onclick="window.location.assign(this.href); return false;"
+             role="link"
+             tabindex="0"
              data-nome="{nome.lower()}">
             <img
                 class="campeao-imagem"
@@ -1360,7 +1364,7 @@ def carregar_estatisticas_campeoes():
 
     url = "https://ry2x.github.io/WildRift-Merged-Stats-Data/heroStats.json"
     requisicao = Request(url, headers={"User-Agent": "LeagueOfDesgraca/1.0"})
-    with urlopen(requisicao, timeout=7) as resposta:
+    with urlopen(requisicao, timeout=3) as resposta:
         dados = json.loads(resposta.read().decode("utf-8"))
 
     if not isinstance(dados, dict) or not isinstance(dados.get("data"), dict):
