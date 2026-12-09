@@ -20,6 +20,42 @@ from werkzeug.security import generate_password_hash, check_password_hash
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
+
+# PROTEÇÃO CSRF: valida formulários e requisições POST feitas pelo navegador.
+@app.before_request
+def proteger_requisicoes():
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+
+    if request.method == "POST":
+        token_enviado = (
+            request.form.get("_csrf_token")
+            or request.headers.get("X-CSRF-Token", "")
+        )
+        if not token_enviado or not secrets.compare_digest(token, token_enviado):
+            return "Requisição inválida ou expirada. Atualize a página e tente novamente.", 400
+
+
+@app.after_request
+def inserir_token_csrf(response):
+    if response.mimetype == "text/html":
+        token = session.get("_csrf_token", "")
+        if token:
+            html = response.get_data(as_text=True)
+            meta = '<meta name="csrf-token" content="' + token + '">'
+            if "</head>" in html and 'name="csrf-token"' not in html:
+                html = html.replace("</head>", meta + "\n</head>", 1)
+            padrao = re.compile(r'(<form\b[^>]*\bmethod\s*=\s*["\']post["\'][^>]*>)', re.IGNORECASE)
+            html = padrao.sub(
+                lambda m: m.group(1) + '<input type="hidden" name="_csrf_token" value="' + token + '">',
+                html
+            )
+            response.set_data(html)
+    return response
+
+
 # CONFIGURAÇÃO DO GMAIL
 SMTP_EMAIL = os.environ.get("SMTP_EMAIL", "")
 SMTP_SENHA_APP = os.environ.get("SMTP_SENHA_APP", "")
@@ -1218,10 +1254,6 @@ Zyra
         """
 
     conteudo = """
-
-        <div class="card">
-        <h2>⚔️ GALERIA DE CAMPEÕES</h2>
-    
     <div class="card">
         <h2>⚔️ GALERIA DE CAMPEÕES</h2>
         <p>Todos os guerreiros do Wild Rift!</p>
@@ -2127,7 +2159,10 @@ def chat():
         try {
             const resposta = await fetch("/api/chat", {
                 method: "POST",
-                headers: {"Content-Type": "application/json"},
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content
+                },
                 body: JSON.stringify({mensagem: mensagem})
             });
             const dados = await resposta.json();
