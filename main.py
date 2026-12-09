@@ -1442,6 +1442,19 @@ def perfil_campeao(nome):
         </section>
         """
 
+    bloco_stats_br = """
+        <section class="campeao-detalhe-secao campeao-brasil">
+            <h2>🇧🇷 ESTATÍSTICAS — SERVIDOR BRASILEIRO</h2>
+            <p><b>Dados regionais: ainda não disponíveis em uma fonte pública verificável.</b></p>
+            <div class="campeao-stat-linha">
+                <span>Taxa de vitória<strong>—</strong></span>
+                <span>Taxa de escolha<strong>—</strong></span>
+                <span>Taxa de banimento<strong>—</strong></span>
+            </div>
+            <p class="campeao-nota">Não exibimos números do servidor chinês como se fossem brasileiros. Assim que houver uma fonte regional confiável ou dados comunitários verificáveis, esta área poderá ser preenchida.</p>
+        </section>
+    """
+
     conteudo = f"""
     <div class="campeao-detalhe">
         <a class="campeao-voltar" href="/campeoes">‹ VOLTAR À GALERIA</a>
@@ -1465,6 +1478,8 @@ def perfil_campeao(nome):
 
         {bloco_stats}
 
+        {bloco_stats_br}
+
         <section class="campeao-detalhe-secao">
             <h2>🧭 COMO INTERPRETAR</h2>
             <p><b>Taxa de vitória:</b> percentual de partidas vencidas.</p>
@@ -1482,6 +1497,7 @@ def perfil_campeao(nome):
     .campeao-detalhe-hero h1 { margin:5px 0; font-size:30px; }
     .campeao-etiqueta,.campeao-nota,.campeao-fontes { color:#d9c4eb; font-size:12px; }
     .campeao-detalhe-secao { margin:18px 0; padding:18px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }
+    .campeao-brasil { border-color:#245b36; }
     .campeao-detalhe-secao h2 { margin-top:0; }
     .campeao-build-link { display:inline-block; padding:12px 16px; margin:8px 0; background:#050505; color:#fff; border:2px solid #000; border-radius:8px; text-decoration:none; font-weight:bold; }
     .campeao-stat-linha { display:grid; grid-template-columns:1.1fr repeat(4,1fr); gap:8px; padding:12px 8px; margin:8px 0; background:#1a1023; border:1px solid #080808; border-radius:8px; font-size:13px; }
