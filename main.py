@@ -1493,18 +1493,18 @@ def perfil_campeao(nome):
             }
             cards_skills = ""
             for habilidade in habilidades_wr.get("abilities", []):
-                nome_skill = escape(str(habilidade.get("name") or nomes_slots.get(habilidade.get("slot"), "HABILIDADE")))
+                nome_skill = str(escape(str(habilidade.get("name") or nomes_slots.get(habilidade.get("slot"), "HABILIDADE"))))
                 descricao_skill = " ".join(habilidade.get("description") or [])
-                descricao_skill = escape(descricao_skill or "Descrição ainda não disponível.")
+                descricao_skill = str(escape(descricao_skill or "Descrição ainda não disponível."))
                 icone = habilidade.get("icon")
                 imagem_skill = (
-                    '<img class="campeao-skill-icone" src="' + escape(icone) +
+                    '<img class="campeao-skill-icone" src="' + str(escape(icone)) +
                     '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
                     if icone else ""
                 )
                 video = habilidade.get("video")
                 link_video = (
-                    '<a class="campeao-skill-video" href="' + escape(video) +
+                    '<a class="campeao-skill-video" href="' + str(escape(video)) +
                     '" target="_blank" rel="noopener noreferrer">▶ Ver demonstração</a>'
                     if video else ""
                 )
