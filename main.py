@@ -1426,6 +1426,7 @@ def perfil_campeao(nome):
     nome_html = escape(nome)
     imagem = ("/static/norra.png" if nome == "Norra" else
               "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/" + chave + ".png")
+    alvo = normalizar_nome_campeao(nome)
     slug = slug_campeao(nome)
     url_build = "https://wrmeta.net/pt-br/champions/" + slug + "/build/"
 
