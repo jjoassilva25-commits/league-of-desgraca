@@ -1203,6 +1203,7 @@ Zilean
 Zoe
 Zyra
 """.strip().splitlines()
+    lista_campeoes = list(dict.fromkeys(nome.strip() for nome in lista_campeoes if nome.strip()))
 
 
     cards = ""
@@ -1240,7 +1241,7 @@ Zyra
 
         cards += f"""
         <a class="campeao-card"
-             href="/campeao/{quote(nome)}"
+             href="/campeao/{quote(nome, safe='')}"
              data-nome="{nome.lower()}">
             <img
                 class="campeao-imagem"
