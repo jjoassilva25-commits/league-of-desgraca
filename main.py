@@ -1523,20 +1523,20 @@ def perfil_campeao(nome):
         <p class="campeao-fontes">Fontes: Tencent / base pública de estatísticas Wild Rift e WR-META. O League Of Desgraça não é afiliado à Riot Games.</p>
     </div>
     <style>
-    .campeao-detalhe { max-width:950px; margin:auto; color:#fff; }
-    .campeao-voltar { display:inline-block; margin:8px 0 16px; color:#fff; font-weight:bold; text-decoration:none; }
-    .campeao-detalhe-hero { display:flex; align-items:center; gap:22px; padding:20px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }
-    .campeao-detalhe-hero img { width:145px; height:145px; object-fit:cover; border-radius:12px; border:2px solid #000; }
-    .campeao-detalhe-hero h1 { margin:5px 0; font-size:30px; }
-    .campeao-etiqueta,.campeao-nota,.campeao-fontes { color:#d9c4eb; font-size:12px; }
-    .campeao-detalhe-secao { margin:18px 0; padding:18px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }
-    .campeao-brasil { border-color:#245b36; }
-    .campeao-detalhe-secao h2 { margin-top:0; }
-    .campeao-build-link { display:inline-block; padding:12px 16px; margin:8px 0; background:#050505; color:#fff; border:2px solid #000; border-radius:8px; text-decoration:none; font-weight:bold; }
-    .campeao-stat-linha { display:grid; grid-template-columns:1.1fr repeat(4,1fr); gap:8px; padding:12px 8px; margin:8px 0; background:#1a1023; border:1px solid #080808; border-radius:8px; font-size:13px; }
-    .campeao-stat-linha span { display:flex; flex-direction:column; gap:4px; }
-    .campeao-stat-linha strong { color:#e0bdff; }
-    @media(max-width:650px) { .campeao-detalhe-hero { align-items:flex-start; gap:12px; padding:13px; } .campeao-detalhe-hero img { width:92px; height:92px; } .campeao-detalhe-hero h1 { font-size:23px; } .campeao-stat-linha { grid-template-columns:repeat(2,1fr); } }
+    .campeao-detalhe {{ max-width:950px; margin:auto; color:#fff; }}
+    .campeao-voltar {{ display:inline-block; margin:8px 0 16px; color:#fff; font-weight:bold; text-decoration:none; }}
+    .campeao-detalhe-hero {{ display:flex; align-items:center; gap:22px; padding:20px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }}
+    .campeao-detalhe-hero img {{ width:145px; height:145px; object-fit:cover; border-radius:12px; border:2px solid #000; }}
+    .campeao-detalhe-hero h1 {{ margin:5px 0; font-size:30px; }}
+    .campeao-etiqueta,.campeao-nota,.campeao-fontes {{ color:#d9c4eb; font-size:12px; }}
+    .campeao-detalhe-secao {{ margin:18px 0; padding:18px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }}
+    .campeao-brasil {{ border-color:#245b36; }}
+    .campeao-detalhe-secao h2 {{ margin-top:0; }}
+    .campeao-build-link {{ display:inline-block; padding:12px 16px; margin:8px 0; background:#050505; color:#fff; border:2px solid #000; border-radius:8px; text-decoration:none; font-weight:bold; }}
+    .campeao-stat-linha {{ display:grid; grid-template-columns:1.1fr repeat(4,1fr); gap:8px; padding:12px 8px; margin:8px 0; background:#1a1023; border:1px solid #080808; border-radius:8px; font-size:13px; }}
+    .campeao-stat-linha span {{ display:flex; flex-direction:column; gap:4px; }}
+    .campeao-stat-linha strong {{ color:#e0bdff; }}
+    @media(max-width:650px) {{ .campeao-detalhe-hero {{ align-items:flex-start; gap:12px; padding:13px; }} .campeao-detalhe-hero img {{ width:92px; height:92px; }} .campeao-detalhe-hero h1 {{ font-size:23px; }} .campeao-stat-linha {{ grid-template-columns:repeat(2,1fr); }} }}
     </style>
     """
     return pagina(nome + " — Campeão", conteudo)
