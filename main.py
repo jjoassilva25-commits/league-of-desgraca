@@ -792,22 +792,26 @@ def pagina(titulo, conteudo):
                 font-size: 16px;
             }
 
-            /* BOTÕES DO SITE - MANTIDOS ROXOS */
+            /* BOTÕES DO SITE - PRETO, BORDA PRETA E TEXTO BRANCO */
             button, .botao {
                 display: inline-block;
-                background: #8b35e8;
-                color: white;
+                background: #050505;
+                color: #ffffff;
                 padding: 13px 20px;
-                border: none;
+                border: 2px solid #000000;
                 border-radius: 8px;
                 text-decoration: none;
                 font-size: 15px;
+                font-weight: bold;
                 cursor: pointer;
                 margin-top: 10px;
+                transition: background .18s ease, transform .18s ease;
             }
 
             button:hover, .botao:hover {
-                background: #a95cff;
+                background: #242424;
+                color: #ffffff;
+                transform: translateY(-1px);
             }
 
             .jogador {
@@ -909,7 +913,7 @@ def pagina(titulo, conteudo):
             .atalho-seta { margin-left: auto; color: #d7b2ff; font-size: 28px; }
             .inicio-selo { color: #d7b2ff; font-size: 11px; letter-spacing: 2px; font-weight: bold; }
             .inicio-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-            .inicio-hero .botao-secundario { background: #241333; border: 1px solid #9d62d7; }
+            .inicio-hero .botao-secundario { background: #050505; color: #ffffff; border: 2px solid #000000; }
 
             .inicio-hero {
                 min-height: 420px;
