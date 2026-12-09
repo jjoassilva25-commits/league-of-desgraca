@@ -1325,6 +1325,34 @@ Zyra
 
 # PERFIL INDIVIDUAL DO CAMPEÃO
 _CACHE_ESTATISTICAS = {"dados": None, "atualizado_em": 0}
+_CACHE_DADOS_WR = {}
+
+
+def buscar_json_wr(url, chave, validade=21600):
+    """Busca dados públicos do Wild Rift Stats e mantém cache em memória."""
+    agora = time.time()
+    item = _CACHE_DADOS_WR.get(chave)
+    if item and agora - item["hora"] < validade:
+        return item["dados"]
+    requisicao = Request(url, headers={"User-Agent": "LeagueOfDesgraca/1.0"})
+    with urlopen(requisicao, timeout=5) as resposta:
+        dados = json.loads(resposta.read().decode("utf-8"))
+    _CACHE_DADOS_WR[chave] = {"dados": dados, "hora": agora}
+    return dados
+
+
+def carregar_ficha_wr(hero_id):
+    base = "https://timlindeijer.github.io/wildrift-stats/data/"
+    habilidades = buscar_json_wr(
+        base + "abilities/" + str(hero_id) + ".json",
+        "habilidades_" + str(hero_id)
+    )
+    historico = buscar_json_wr(
+        base + "history/" + str(hero_id) + ".json",
+        "historico_" + str(hero_id),
+        validade=1800
+    )
+    return habilidades, historico
 
 
 def normalizar_nome_campeao(nome):
@@ -1408,74 +1436,120 @@ def perfil_campeao(nome):
     linhas_stats = []
     data_stats = "Não disponível"
     erro_stats = False
-
-    aliases_stats = {
-        "Bardo": "Bard", "Cho'Gath": "Chogath", "Dr. Mundo": "DrMundo",
-        "Kai'Sa": "Kaisa", "Kha'Zix": "Khazix", "Kog'Maw": "KogMaw",
-        "K'Sante": "KSante", "Nunu e Willump": "Nunu",
-        "Rek'Sai": "RekSai", "Vel'Koz": "Velkoz", "Wukong": "MonkeyKing"
-    }
-    nome_stats = aliases_stats.get(nome, nome)
-    alvo = normalizar_nome_campeao(nome_stats)
+    bloco_skills = ""
 
     try:
-        dados_stats = carregar_estatisticas_campeoes()
-        data_stats = str(dados_stats.get("date", "Data não informada"))[:10]
-        ranking = dados_stats.get("data", {}).get("diamond_plus", {})
-        for rota, registros in ranking.items():
-            if not isinstance(registros, list):
-                continue
-            for registro in registros:
-                if normalizar_nome_campeao(registro.get("id", "")) == alvo:
+        base_wr = "https://timlindeijer.github.io/wildrift-stats/data/"
+        catalogo = buscar_json_wr(base_wr + "champions.json", "catalogo_campeoes")
+        campeao_wr = next((c for c in catalogo.get("champions", [])
+                           if normalizar_nome_campeao(c.get("name", "")) == alvo
+                           or normalizar_nome_campeao(c.get("slug", "")) == normalizar_nome_campeao(slug)), None)
+        if campeao_wr:
+            habilidades_wr, historico_wr = carregar_ficha_wr(campeao_wr["heroId"])
+
+            nomes_slots = {
+                "passive": "PASSIVA",
+                "1": "HABILIDADE 1",
+                "2": "HABILIDADE 2",
+                "3": "HABILIDADE 3",
+                "ultimate": "ULTIMATE"
+            }
+            cards_skills = ""
+            for habilidade in habilidades_wr.get("abilities", []):
+                nome_skill = escape(str(habilidade.get("name") or nomes_slots.get(habilidade.get("slot"), "HABILIDADE")))
+                descricao_skill = " ".join(habilidade.get("description") or [])
+                descricao_skill = escape(descricao_skill or "Descrição ainda não disponível.")
+                icone = habilidade.get("icon")
+                imagem_skill = (
+                    '<img class="campeao-skill-icone" src="' + escape(icone) +
+                    '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+                    if icone else ""
+                )
+                video = habilidade.get("video")
+                link_video = (
+                    '<a class="campeao-skill-video" href="' + escape(video) +
+                    '" target="_blank" rel="noopener noreferrer">▶ Ver demonstração</a>'
+                    if video else ""
+                )
+                cards_skills += (
+                    '<article class="campeao-skill-card">' + imagem_skill +
+                    '<div><small>' + nomes_slots.get(habilidade.get("slot"), "HABILIDADE") +
+                    '</small><h3>' + nome_skill + '</h3><p>' + descricao_skill +
+                    '</p>' + link_video + '</div></article>'
+                )
+
+            bloco_skills = (
+                '<section class="campeao-detalhe-secao"><h2>✨ HABILIDADES DO CAMPEÃO</h2>' +
+                (cards_skills or '<p>As habilidades ainda não estão disponíveis para este campeão.</p>') +
+                '<p class="campeao-nota">Nomes e descrições oficiais em inglês, conforme a fonte pública. Valores podem variar conforme a versão do jogo.</p></section>'
+            )
+
+            series = historico_wr.get("series", {}).get("diamond", {})
+            papeis_historico = {
+                "baron": "Barão", "jungle": "Selva", "mid": "Meio",
+                "duo": "Atirador", "support": "Suporte"
+            }
+            hoje_utc = datetime.utcnow().date()
+            inicio_periodo = hoje_utc - timedelta(days=14)
+            datas_usadas = set()
+            for rota, pontos in series.items():
+                valores = []
+                for ponto in pontos:
+                    try:
+                        data_ponto = datetime.strptime(ponto[0], "%Y-%m-%d").date()
+                        if inicio_periodo <= data_ponto <= hoje_utc:
+                            valores.append(ponto)
+                            datas_usadas.add(ponto[0])
+                    except (ValueError, TypeError, IndexError):
+                        continue
+                if valores:
+                    media_win = sum(float(p[1]) for p in valores) / len(valores)
+                    media_pick = sum(float(p[2]) for p in valores) / len(valores)
+                    media_ban = sum(float(p[3]) for p in valores) / len(valores)
                     linhas_stats.append({
-                        "rota": papeis.get(rota, rota.title()),
-                        "vitoria": registro.get("win_rate_percent", "—"),
-                        "escolha": registro.get("appear_rate_percent", "—"),
-                        "banimento": registro.get("forbid_rate_percent", "—"),
-                        "forca": registro.get("strength_level")
+                        "rota": papeis_historico.get(rota, rota.title()),
+                        "vitoria": media_win,
+                        "escolha": media_pick,
+                        "banimento": media_ban,
+                        "dias": len(valores)
                     })
-        linhas_stats.sort(key=lambda item: list(papeis.values()).index(item["rota"])
-                          if item["rota"] in papeis.values() else 99)
+            data_stats = (min(datas_usadas) + " a " + max(datas_usadas)) if datas_usadas else "Sem histórico no período"
     except Exception:
         erro_stats = True
 
     if linhas_stats:
         cards_stats = ""
         for item in linhas_stats:
-            nivel = item["forca"]
-            tier = ("S+" if nivel == 0 else "S" if nivel == 1 else
-                    "A" if nivel == 2 else "B" if nivel == 3 else
-                    "C" if nivel == 4 else "—")
             cards_stats += f"""
             <div class="campeao-stat-linha">
                 <b>{escape(item['rota'])}</b>
-                <span>Vitória <strong>{escape(str(item['vitoria']))}</strong></span>
-                <span>Escolha <strong>{escape(str(item['escolha']))}</strong></span>
-                <span>Banimento <strong>{escape(str(item['banimento']))}</strong></span>
-                <span>Força <strong>{tier}</strong></span>
+                <span>Vitória <strong>{item['vitoria']:.2f}%</strong></span>
+                <span>Escolha <strong>{item['escolha']:.2f}%</strong></span>
+                <span>Banimento <strong>{item['banimento']:.2f}%</strong></span>
+                <span>Amostras <strong>{item['dias']} dias</strong></span>
             </div>
             """
         bloco_stats = f"""
         <section class="campeao-detalhe-secao">
-            <h2>📊 ESTATÍSTICAS — DIAMANTE+</h2>
+            <h2>📊 ESTATÍSTICAS — ÚLTIMOS 15 DIAS</h2>
             {cards_stats}
-            <p class="campeao-nota">Dados ranqueados do servidor chinês. Atualização informada pela fonte: {escape(data_stats)}.</p>
+            <p class="campeao-nota">Médias dos registros diários disponíveis no ranque Diamante+ do servidor chinês. Período registrado: {escape(data_stats)}. Dias sem dados não são estimados.</p>
         </section>
         """
     elif erro_stats:
         bloco_stats = """
         <section class="campeao-detalhe-secao">
-            <h2>📊 ESTATÍSTICAS</h2>
-            <p>Não foi possível carregar os dados agora. Tente novamente mais tarde.</p>
-            <p class="campeao-nota">A fonte é externa e pode ficar temporariamente indisponível.</p>
+            <h2>📊 ESTATÍSTICAS — ÚLTIMOS 15 DIAS</h2>
+            <p>Não foi possível carregar o histórico agora. Tente novamente mais tarde.</p>
+            <p class="campeao-nota">A fonte histórica é externa e pode ficar temporariamente indisponível.</p>
         </section>
         """
     else:
         bloco_stats = f"""
         <section class="campeao-detalhe-secao">
-            <h2>📊 ESTATÍSTICAS</h2>
-            <p>Não há registro deste campeão na tabela Diamante+ da fonte nesta atualização.</p>
-            <p class="campeao-nota">Dados do servidor chinês · referência: {escape(data_stats)}.</p>
+            <h2>📊 ESTATÍSTICAS — ÚLTIMOS 15 DIAS</h2>
+            <p>Não há registros deste campeão no período consultado.</p>
+            <p class="campeao-nota">Referência: {escape(data_stats)}.</p>
         </section>
         """
 
@@ -1513,6 +1587,8 @@ def perfil_campeao(nome):
             <p class="campeao-nota">A recomendação é fornecida pelo WR-META. Confira a versão do jogo e adapte os itens à partida.</p>
         </section>
 
+        {bloco_skills}
+
         {bloco_stats}
 
         {bloco_stats_br}
@@ -1527,6 +1603,12 @@ def perfil_campeao(nome):
         <p class="campeao-fontes">Fontes: Tencent / base pública de estatísticas Wild Rift e WR-META. O League Of Desgraça não é afiliado à Riot Games.</p>
     </div>
     <style>
+    .campeao-skill-card {{ display:flex; align-items:flex-start; gap:14px; padding:14px; margin:10px 0; background:rgba(18,12,28,.8); border:1px solid #5b3a70; border-radius:12px; }}
+    .campeao-skill-icone {{ width:64px; height:64px; object-fit:cover; border-radius:10px; flex-shrink:0; }}
+    .campeao-skill-card h3 {{ margin:3px 0 7px; color:#e6c5ff; }}
+    .campeao-skill-card p {{ margin:0 0 8px; line-height:1.5; }}
+    .campeao-skill-card small {{ color:#c99bed; font-weight:bold; }}
+    .campeao-skill-video {{ color:#f1d4ff; font-size:12px; font-weight:bold; }}
     .campeao-detalhe {{ max-width:950px; margin:auto; color:#fff; }}
     .campeao-voltar {{ display:inline-block; margin:8px 0 16px; color:#fff; font-weight:bold; text-decoration:none; }}
     .campeao-detalhe-hero {{ display:flex; align-items:center; gap:22px; padding:20px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }}
