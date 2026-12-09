@@ -1508,11 +1508,16 @@ def itens():
         if busca and busca not in nome.lower() and busca not in categoria.lower():
             continue
 
-        grupo = next(
-            (nome_grupo for nome_grupo, dados in grupos.items()
-             if dados["categoria"] == categoria),
-            "Dano físico"
-        )
+        # A caixa de Botas recebe exclusivamente itens marcados como Botas
+        # no catálogo. Nenhuma outra categoria pode cair nesse grupo.
+        if categoria == "Botas":
+            grupo = "Botas"
+        else:
+            grupo = next(
+                (nome_grupo for nome_grupo, dados in grupos.items()
+                 if nome_grupo != "Botas" and dados["categoria"] == categoria),
+                "Dano físico"
+            )
         itens_por_grupo[grupo].append((nome, int(preco), categoria))
 
     secoes = ""
