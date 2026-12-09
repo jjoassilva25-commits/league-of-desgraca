@@ -1610,142 +1610,153 @@ def itens():
 # BUILDS DOS CAMPEOES
 @app.route("/builds")
 def builds():
-    # Todos os ícones desta página são arquivos locais em static/builds/.
-    # Assim, a página não depende de servidores externos para exibir as imagens.
+    # Imagens oficiais do Wild Rift/Riot e ícones de itens do WRMeta.
+    # Se um host externo falhar, o cartão continua legível com o nome do item.
     conteudo = """
     <div class="build-container">
         <h2>BUILDS WILD RIFT 😈</h2>
-        <p>Escolha sua estratégia e domine a arena!</p>
+        <p>Build de referência para Amumu na selva — Patch 7.3g.</p>
 
         <div class="build-campeao">
-            <img class="build-campeao-img" src="/static/builds/amumu.svg"
-                 alt="Ilustração do Amumu">
+            <img class="build-campeao-img"
+                 src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data/6f8bd0e7450c89235ab6ae05c79b09e2bbc8d253-1280x720.jpg?fm=webp&q=70&w=1280"
+                 alt="Arte oficial de Amumu no Wild Rift"
+                 loading="lazy"
+                 onerror="this.style.display='none'">
             <h2>AMUMU</h2>
-            <h3>SELVA — TANQUE</h3>
-            <p>Build de referência — Patch 7.3g</p>
+            <h3>SELVA — TANQUE / INICIAÇÃO</h3>
+            <p>Build comunitária consultada no WRMeta. Adapte a ordem dos itens à composição inimiga.</p>
+            <a class="build-fonte-link" href="https://wrmeta.net/pt-br/champions/amumu/build/"
+               target="_blank" rel="noopener">CONSULTAR BUILD E ESTATÍSTICAS ATUAIS</a>
         </div>
 
         <div class="build-secao">
             <h3>⚔️ ITENS PRINCIPAIS</h3>
             <div class="build-lista">
                 <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/egide-fogo-solar.svg" alt="Ícone ilustrado de Égide de Fogo Solar">
-                    <b>Égide de Fogo Solar</b>
-                    <small>Vida, armadura e dano em área</small>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/armadura-espinhos.svg" alt="Ícone ilustrado de Armadura de Espinhos">
+                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2348.webp"
+                         alt="Ícone de Armadura de Espinhos" loading="lazy"
+                         onerror="this.style.display='none'">
                     <b>Armadura de Espinhos</b>
-                    <small>Armadura e reflexão de dano</small>
+                    <small>Armadura e resposta contra campeões que dependem de ataques básicos.</small>
                 </div>
                 <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/rookern.svg" alt="Ícone ilustrado de Rookern Kaênico">
-                    <b>Rookern Kaênico</b>
-                    <small>Vida e proteção mágica</small>
+                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2373.webp"
+                         alt="Ícone de Rookern Lamúrico" loading="lazy"
+                         onerror="this.style.display='none'">
+                    <b>Rookern Lamúrico</b>
+                    <small>Vida e proteção contra dano mágico.</small>
                 </div>
                 <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/passos-mercurio.svg" alt="Ícone ilustrado de Passos de Mercúrio">
+                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2345.webp"
+                         alt="Ícone de Presságio de Randuin" loading="lazy"
+                         onerror="this.style.display='none'">
+                    <b>Presságio de Randuin</b>
+                    <small>Resistência para enfrentar dano físico e acertos críticos.</small>
+                </div>
+                <div class="build-item">
+                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2405.webp"
+                         alt="Ícone de Passos de Mercúrio" loading="lazy"
+                         onerror="this.style.display='none'">
                     <b>Passos de Mercúrio</b>
-                    <small>Resistência mágica e tenacidade</small>
+                    <small>Resistência mágica e tenacidade.</small>
                 </div>
             </div>
+            <p class="build-nota">Alternativas vistas na fonte: Resplendor Vazio, Duplaguarda de Amaranto e Virtude Radiante. Escolha conforme o dano e a composição adversária.</p>
         </div>
 
         <div class="build-secao">
             <h3>🔮 RUNAS</h3>
             <div class="build-lista">
-                <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/suserano-gelo.svg" alt="Ícone ilustrado de Suserano do Gelo">
-                    <b>Suserano do Gelo</b>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/coragem-colosso.svg" alt="Ícone ilustrado de Coragem do Colosso">
-                    <b>Coragem do Colosso</b>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/segundo-vento.svg" alt="Ícone ilustrado de Segundo Vento">
-                    <b>Segundo Vento</b>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/crescimento-excessivo.svg" alt="Ícone ilustrado de Crescimento Excessivo">
-                    <b>Crescimento Excessivo</b>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/cacador-incansavel.svg" alt="Ícone ilustrado de Caçador Incansável">
-                    <b>Caçador Incansável</b>
-                </div>
+                <div class="build-runa"><b>Suserano do Gelo</b><small>Runa principal da configuração consultada.</small></div>
+                <div class="build-runa"><b>Coragem do Colosso</b><small>Opção de resistência para lutas próximas.</small></div>
+                <div class="build-runa"><b>Segundo Vento</b><small>Sustentação durante a fase de rotas.</small></div>
+                <div class="build-runa"><b>Crescimento Excessivo</b><small>Escalonamento de resistência.</small></div>
+                <div class="build-runa"><b>Caçador Incansável</b><small>Runa secundária da configuração anterior.</small></div>
             </div>
+            <p class="build-nota">Os nomes e efeitos das runas podem mudar entre atualizações. Confira a seleção vigente no guia de origem antes de entrar na partida.</p>
         </div>
 
         <div class="build-secao">
-            <h3>✨ FEITIÇOS</h3>
+            <h3>✨ FEITIÇOS DE INVOCADOR</h3>
             <div class="build-lista">
                 <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/flash.svg" alt="Ícone ilustrado do feitiço Flash">
+                    <img class="build-icone-img"
+                         src="https://wrmeta.net/icons/spells/81090101.webp"
+                         alt="Ícone do feitiço Flash" loading="lazy"
+                         onerror="this.style.display='none'">
                     <b>Flash</b>
-                    <small>Teleporte curto</small>
+                    <small>Reposicionamento e iniciação.</small>
                 </div>
                 <div class="build-item">
-                    <img class="build-icone-img" src="/static/builds/golpear.svg" alt="Ícone ilustrado do feitiço Golpear">
+                    <img class="build-icone-img"
+                         src="https://wrmeta.net/icons/spells/81110101.webp"
+                         alt="Ícone do feitiço Golpear" loading="lazy"
+                         onerror="this.style.display='none'">
                     <b>Golpear</b>
-                    <small>Dano contra monstros</small>
+                    <small>Feitiço essencial para a função de selva.</small>
                 </div>
             </div>
         </div>
 
         <div class="build-secao">
-            <h3>📈 ORDEM DAS HABILIDADES</h3>
+            <h3>📈 HABILIDADES DO AMUMU</h3>
             <div class="build-habilidades">
                 <div class="build-habilidade">
-                    <img src="/static/builds/amumu-e.svg" alt="Ícone ilustrado de Chilique">
-                    <span><b>1º E</b> — Chilique</span>
+                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/72c747828b9206739fe60fb4653341df0ab3df12-96x96.jpg"
+                         alt="Ícone oficial da habilidade Lançar Bandagens" loading="lazy">
+                    <span><b>Q — Lançar Bandagens</b><small>Alcance inimigos e inicie o combate.</small></span>
                 </div>
                 <div class="build-habilidade">
-                    <img src="/static/builds/amumu-q.svg" alt="Ícone ilustrado de Lançar Bandagem">
-                    <span><b>2º Q</b> — Lançar Bandagem</span>
+                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/01fccf6c11aee0d7b5a4602fd3c2c6ed5591ab62-96x96.jpg"
+                         alt="Ícone oficial da habilidade Desespero" loading="lazy">
+                    <span><b>W — Desespero</b><small>Dano contínuo contra inimigos próximos.</small></span>
                 </div>
                 <div class="build-habilidade">
-                    <img src="/static/builds/amumu-w.svg" alt="Ícone ilustrado de Desespero">
-                    <span><b>3º W</b> — Desespero</span>
+                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/38640333263d6002d9b1911ec7eda5f742e3ea33-96x96.jpg"
+                         alt="Ícone oficial da habilidade Chilique" loading="lazy">
+                    <span><b>E — Chilique</b><small>Reduz dano físico recebido e causa dano em área.</small></span>
                 </div>
                 <div class="build-habilidade">
-                    <img src="/static/builds/amumu-r.svg" alt="Ícone ilustrado de Maldição da Múmia Triste">
-                    <span><b>Prioridade</b> — Ultimate sempre que disponível</span>
+                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/7a597597108f944a0001191562201d85e31e895c-96x96.jpg"
+                         alt="Ícone oficial da ultimate Maldição da Múmia Triste" loading="lazy">
+                    <span><b>R — A Maldição da Múmia Triste</b><small>Prende e atordoa inimigos ao redor.</small></span>
                 </div>
             </div>
+            <p class="build-nota">Ordem sugerida: priorize E para limpar a selva, evolua Q em seguida e aumente R sempre que estiver disponível. Ajuste conforme a partida.</p>
         </div>
 
         <div class="build-secao">
             <h3>💡 DICA DE JOGO</h3>
-            <p>Use sua iniciação para alcançar vários inimigos e ajudar sua equipe nas lutas por objetivos.</p>
+            <p>Procure iniciar lutas quando sua equipe puder acompanhar. A ultimate de Amumu é especialmente forte contra grupos de inimigos próximos.</p>
         </div>
 
-        <p class="build-aviso">Build de referência comunitária. As escolhas podem mudar conforme o patch e a composição inimiga.</p>
-        <p class="build-fontes">Ícones ilustrativos locais criados para o League Of Desgraça.</p>
+        <p class="build-aviso">Build de referência comunitária. Itens, runas e prioridades podem variar conforme o patch e a composição inimiga.</p>
+        <p class="build-fontes">Arte do campeão e habilidades: Riot Games. Ícones de itens e feitiços: WRMeta.</p>
     </div>
 
     <style>
-        .build-container { color:white; max-width:850px; margin:auto; }
+        .build-container { color:white; max-width:900px; margin:auto; }
         .build-campeao { border:2px solid black; border-radius:15px; padding:22px; margin:20px 0; background:rgba(45,12,75,.75); text-align:center; }
-        .build-campeao-img { width:116px; height:116px; object-fit:contain; border-radius:16px; border:2px solid #9b55ed; background:#170925; }
+        .build-campeao-img { display:block; width:100%; max-width:520px; max-height:250px; object-fit:cover; object-position:center 35%; margin:0 auto 16px; border-radius:12px; border:2px solid #111; }
+        .build-fonte-link { display:inline-block; color:white; background:#050505; border:2px solid #000; border-radius:8px; padding:10px 14px; text-decoration:none; font-weight:bold; }
         .build-secao { border:2px solid black; border-radius:12px; padding:18px; margin:18px 0; background:rgba(35,10,55,.75); }
         .build-secao h3 { color:white; margin-top:0; }
         .build-lista { display:flex; flex-wrap:wrap; gap:12px; }
-        .build-item { background:#5b168f; border:2px solid black; border-radius:10px; padding:12px; flex:1 1 135px; min-width:0; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
-        .build-icone-img { width:76px; height:76px; object-fit:contain; border-radius:10px; background:rgba(10,4,20,.45); }
-        .build-item small { color:#e7d5ff; font-size:12px; line-height:1.35; }
-        .build-habilidade { display:flex; align-items:center; gap:12px; background:#5b168f; border:2px solid black; border-radius:8px; padding:10px; margin:8px 0; min-height:66px; }
-        .build-habilidade img { width:58px; height:58px; object-fit:contain; border-radius:8px; flex-shrink:0; background:#170925; }
+        .build-item { background:#24152f; border:2px solid black; border-radius:10px; padding:12px; flex:1 1 145px; min-width:0; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
+        .build-icone-img { width:76px; height:76px; object-fit:contain; border-radius:10px; background:#100b16; }
+        .build-item small,.build-runa small { color:#e7d5ff; font-size:12px; line-height:1.4; }
+        .build-runa { background:#24152f; border:2px solid black; border-radius:10px; padding:14px; flex:1 1 145px; display:flex; flex-direction:column; gap:7px; }
+        .build-habilidade { display:flex; align-items:center; gap:12px; background:#24152f; border:2px solid black; border-radius:8px; padding:10px; margin:8px 0; min-height:76px; }
+        .build-habilidade img { width:64px; height:64px; object-fit:cover; border-radius:8px; flex-shrink:0; background:#170925; }
+        .build-habilidade span { display:flex; flex-direction:column; gap:5px; }
+        .build-habilidade small,.build-nota { color:#e7d5ff; font-size:12px; line-height:1.45; }
         .build-aviso,.build-fontes { color:#ddd; font-size:12px; text-align:center; }
     </style>
     """
     return pagina("Builds", conteudo)
 
 
-
-
-
-# ==========================================================
 # CHAT GLOBAL
 # ==========================================================
 
