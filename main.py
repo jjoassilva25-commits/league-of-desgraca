@@ -1487,7 +1487,17 @@ def itens():
     categoria_filtro = request.args.get("categoria", "Todos")
     busca = request.args.get("busca", "").strip().lower()
 
-    lista = []
+    # Organização visual por função. A categoria original do catálogo
+    # continua preservada para pesquisa e filtros.
+    grupos = {
+        "Magos": {"categoria": "Magia", "icone": "🔮"},
+        "Tanques": {"categoria": "Defesa", "icone": "🛡️"},
+        "Dano físico": {"categoria": "Ataque", "icone": "⚔️"},
+        "Suporte": {"categoria": "Suporte", "icone": "🤝"},
+        "Botas": {"categoria": "Botas", "icone": "👢"}
+    }
+    itens_por_grupo = {nome: [] for nome in grupos}
+
     for linha in CATALOGO_ITENS:
         partes = linha.split("|")
         if len(partes) != 3:
@@ -1497,35 +1507,54 @@ def itens():
             continue
         if busca and busca not in nome.lower() and busca not in categoria.lower():
             continue
-        lista.append((nome, int(preco), categoria))
 
-    cards = ""
-    icones = {
-        "Ataque": "⚔️", "Magia": "🔮", "Defesa": "🛡️",
-        "Botas": "👢", "Suporte": "🤝"
-    }
-
-    for nome, preco, categoria in lista:
-        nome_html = escape(nome)
-        categoria_html = escape(categoria)
-        descricao = escape(descricao_item(nome, categoria))
-        id_icone = ICONE_ITENS.get((nome, preco))
-        imagem_item = (
-            f'<img class="item-imagem" src="https://wrmeta.net/icons/items/{id_icone}.webp" '
-            f'alt="Ícone de {nome_html}" loading="lazy" ' 
-            f'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'inline\';">'
-            if id_icone else ''
+        grupo = next(
+            (nome_grupo for nome_grupo, dados in grupos.items()
+             if dados["categoria"] == categoria),
+            "Dano físico"
         )
-        cards += f"""
-        <article class="item-card">
-            <div class="item-topo">
-                <div class="item-visual">{imagem_item}<span class="item-icone-fallback" style="display:{'none' if id_icone else 'inline'}">{icones.get(categoria, "🎒")}</span></div>
-                <span class="item-preco">{preco:,} ouro</span>
+        itens_por_grupo[grupo].append((nome, int(preco), categoria))
+
+    secoes = ""
+    total_itens = 0
+    for nome_grupo, dados in grupos.items():
+        lista = itens_por_grupo[nome_grupo]
+        if not lista:
+            continue
+
+        cards = ""
+        for nome, preco, categoria in lista:
+            total_itens += 1
+            nome_html = escape(nome)
+            categoria_html = escape(categoria)
+            descricao = escape(descricao_item(nome, categoria))
+            id_icone = ICONE_ITENS.get((nome, preco))
+            imagem_item = (
+                f'<img class="item-imagem" src="https://wrmeta.net/icons/items/{id_icone}.webp" '
+                f'alt="Ícone de {nome_html}" loading="lazy" '
+                f'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'inline\';">'
+                if id_icone else ''
+            )
+            cards += f"""
+            <article class="item-card">
+                <div class="item-topo">
+                    <div class="item-visual">{imagem_item}<span class="item-icone-fallback" style="display:{'none' if id_icone else 'inline'}">{dados["icone"]}</span></div>
+                    <span class="item-preco">{preco:,} ouro</span>
+                </div>
+                <h3>{nome_html}</h3>
+                <span class="item-categoria">{categoria_html}</span>
+                <p>{descricao}</p>
+            </article>
+            """
+
+        secoes += f"""
+        <section class="grupo-itens">
+            <div class="grupo-cabecalho">
+                <h3>{dados["icone"]} ITENS DE {nome_grupo.upper()}</h3>
+                <span>{len(lista)} itens</span>
             </div>
-            <h3>{nome_html}</h3>
-            <span class="item-categoria">{categoria_html}</span>
-            <p>{descricao}</p>
-        </article>
+            <div class="grade-itens">{cards}</div>
+        </section>
         """
 
     opcoes = ["Todos", "Ataque", "Magia", "Defesa", "Botas", "Suporte"]
@@ -1540,11 +1569,11 @@ def itens():
     conteudo = f"""
     <div class="itens-container">
         <h2>🎒 ENCICLOPÉDIA DE ITENS</h2>
-        <p>Catálogo de referência do Wild Rift — patch 7.3g</p>
+        <p>Itens separados por função para facilitar a montagem da sua build.</p>
         <div class="itens-aviso">
-            Cada card usa o ícone individual do item. Preços e nomes foram organizados a partir de uma base comunitária.
-            As descrições abaixo são resumos por função/categoria; confira os
-            efeitos exatos e possíveis diferenças regionais na fonte consultada.
+            Os itens estão organizados em grupos: Magos, Tanques, Dano físico,
+            Suporte e Botas. Preços e ícones são referências do catálogo comunitário;
+            confira os efeitos exatos dentro do jogo.
         </div>
 
         <form method="GET" action="/itens">
@@ -1555,8 +1584,8 @@ def itens():
         </form>
 
         <div class="filtros-itens">{botoes}</div>
-        <p><b>{len(lista)}</b> itens encontrados nesta seleção.</p>
-        <div class="grade-itens">{cards if cards else '<p>Nenhum item encontrado.</p>'}</div>
+        <p><b>{total_itens}</b> itens encontrados nesta seleção.</p>
+        {secoes if secoes else '<p class="itens-vazio">Nenhum item encontrado. Tente outra pesquisa ou categoria.</p>'}
 
         <div class="itens-fonte">
             Fonte de consulta: <a href="https://wrmeta.net/pt-br/items/"
@@ -1567,29 +1596,41 @@ def itens():
     </div>
 
     <style>
-        .itens-container {{ max-width: 950px; margin: auto; }}
+        .itens-container {{ max-width:1000px; margin:auto; }}
         .itens-aviso, .itens-fonte {{
-            border: 2px solid black; border-radius: 10px;
-            padding: 13px; margin: 15px 0; background: rgba(45,12,75,.78);
-            color: white; font-size: 13px; line-height: 1.5;
+            border:2px solid black; border-radius:10px;
+            padding:13px; margin:15px 0; background:rgba(45,12,75,.78);
+            color:white; font-size:13px; line-height:1.5;
         }}
-        .itens-fonte a {{ color: #d7b2ff; }}
+        .itens-fonte a {{ color:#d7b2ff; }}
         .filtros-itens {{ display:flex; flex-wrap:wrap; gap:8px; margin:15px 0; }}
         .filtro-item {{
             display:inline-block; color:white; text-decoration:none;
-            background:#5b168f; border:2px solid black; border-radius:8px;
+            background:#050505; border:2px solid black; border-radius:8px;
             padding:9px 12px;
         }}
-        .filtro-item.ativo {{ background:#8535e8; }}
+        .filtro-item.ativo {{ background:#333; border-color:#a879d6; }}
+        .grupo-itens {{
+            border:2px solid #080808; border-radius:14px;
+            padding:16px; margin:22px 0;
+            background:rgba(20,12,28,.88);
+        }}
+        .grupo-cabecalho {{
+            display:flex; justify-content:space-between; align-items:center;
+            gap:10px; flex-wrap:wrap; margin-bottom:14px;
+            border-bottom:2px solid #6d4690; padding-bottom:10px;
+        }}
+        .grupo-cabecalho h3 {{ color:#e2c7ff; margin:0; }}
+        .grupo-cabecalho span {{ color:#ddd; font-size:12px; }}
         .grade-itens {{
-            display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+            display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
             gap:12px;
         }}
         .item-card {{
             border:2px solid black; border-radius:11px; padding:14px;
-            background:rgba(35,10,55,.88); color:white;
+            background:rgba(45,25,58,.92); color:white;
         }}
-        .item-card h3 {{ color:#bd83ff; margin:10px 0 6px; }}
+        .item-card h3 {{ color:#d4a8ff; margin:10px 0 6px; }}
         .item-card p {{ line-height:1.45; font-size:14px; }}
         .item-topo {{ display:flex; justify-content:space-between; align-items:center; }}
         .item-visual {{ width:58px; height:58px; display:flex; align-items:center; justify-content:center; }}
@@ -1598,7 +1639,15 @@ def itens():
         .item-preco {{ color:#e0c7ff; font-weight:bold; }}
         .item-categoria {{
             display:inline-block; padding:4px 8px; border-radius:6px;
-            background:#5b168f; border:1px solid black; font-size:12px;
+            background:#30213b; border:1px solid #111; font-size:12px;
+        }}
+        .itens-vazio {{ padding:20px; text-align:center; }}
+        @media(max-width:480px) {{
+            .grupo-itens {{ padding:11px; }}
+            .grade-itens {{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }}
+            .item-card {{ padding:10px; }}
+            .item-card h3 {{ font-size:14px; }}
+            .item-card p {{ font-size:12px; }}
         }}
     </style>
     """
