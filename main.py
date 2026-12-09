@@ -766,294 +766,211 @@ def jogadores():
     return pagina("Ranking", conteudo)
 
 
-# VISUAL DO SITE
+# VISUAL GLOBAL — IDENTIDADE E-SPORTS
 def pagina(titulo, conteudo):
     return render_template_string("""
     <!DOCTYPE html>
     <html lang="pt-br">
     <head>
         <meta charset="UTF-8">
-        <meta name="viewport"
-              content="width=device-width, initial-scale=1.0">
-
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="theme-color" content="#080b16">
         <title>{{ titulo }} - LEAGUE OF DESGRACA</title>
-
         <style>
-            * {
-                box-sizing: border-box;
+            :root {
+                color-scheme: dark;
+                --fundo: #080b16;
+                --painel: rgba(15, 20, 38, .92);
+                --painel-2: rgba(21, 28, 50, .94);
+                --linha: rgba(89, 118, 255, .30);
+                --roxo: #9b65ff;
+                --azul: #35c8ff;
+                --texto: #f4f6ff;
+                --suave: #aeb8d2;
             }
-
+            * { box-sizing: border-box; }
+            html { min-height: 100%; scroll-behavior: smooth; }
             body {
-                margin: 0;
-                min-height: 100vh;
-                background-color: #090711;
+                margin: 0; min-height: 100vh; color: var(--texto);
+                font-family: Inter, "Segoe UI", Arial, sans-serif;
+                background-color: var(--fundo);
                 background-image:
-                    linear-gradient(
-                        rgba(8, 4, 18, 0.30),
-                        rgba(8, 4, 18, 0.42)
-                    ),
+                    radial-gradient(ellipse at 12% 5%, rgba(83, 62, 190, .27), transparent 38%),
+                    radial-gradient(ellipse at 88% 18%, rgba(0, 155, 220, .16), transparent 34%),
+                    linear-gradient(135deg, rgba(5, 8, 18, .88), rgba(7, 11, 24, .82)),
                     url("{{ url_for('static', filename='wildrift2.png') }}");
-                background-position: center center;
+                background-position: center top;
                 background-size: cover;
-                background-repeat: no-repeat;
                 background-attachment: fixed;
-                color: white;
-                font-family: Arial, sans-serif;
+                line-height: 1.55;
             }
-
+            a { color: #9ddfff; }
             header {
-                background: rgba(20, 13, 37, 0.65);
-                padding: 22px;
-                border-bottom: 2px solid #8b35ff;
-                text-align: center;
+                position: relative; overflow: hidden; text-align: left;
+                padding: 30px max(24px, calc((100% - 1320px) / 2));
+                background: linear-gradient(105deg, rgba(9, 13, 29, .98), rgba(25, 22, 58, .94) 58%, rgba(9, 32, 54, .94));
+                border-bottom: 1px solid rgba(87, 151, 255, .42);
+                box-shadow: 0 12px 35px rgba(0,0,0,.34);
             }
-
+            header:after {
+                content: ""; position: absolute; width: 38%; height: 2px;
+                right: 0; bottom: 0;
+                background: linear-gradient(90deg, transparent, var(--azul), var(--roxo));
+                box-shadow: 0 0 18px var(--azul);
+            }
             header h1 {
-                color: #b66cff;
-                margin: 0;
-                font-size: 24px;
+                margin: 0; color: #fff; font-size: clamp(22px, 3vw, 32px);
+                font-weight: 900; letter-spacing: 2px;
+                text-shadow: 0 0 22px rgba(116, 105, 255, .55);
             }
-
-            /* MENU TRANSPARENTE */
+            header p { margin: 5px 0 0; color: #aebee5; letter-spacing: 1.2px; font-size: 12px; text-transform: uppercase; }
             nav {
-                display: flex;
-                justify-content: center;
-                flex-wrap: wrap;
-                gap: 10px;
-                padding: 15px;
-                background: transparent;
-                border-bottom: 2px solid transparent;
+                display: flex; align-items: center; justify-content: center;
+                flex-wrap: wrap; gap: 9px; padding: 13px 20px;
+                background: rgba(7, 10, 22, .92);
+                border-bottom: 1px solid rgba(107, 130, 255, .22);
+                backdrop-filter: blur(16px);
             }
-
-            /* BOTÕES DO MENU - MANTIDOS ROXOS */
             nav a {
-                color: white;
-                text-decoration: none;
-                padding: 12px 15px;
-                border: 2px solid black;
-                border-radius: 8px;
-                background: #5b168f;
+                position: relative; color: #dce5ff; text-decoration: none;
+                padding: 10px 15px; border: 1px solid rgba(122, 145, 255, .24);
+                border-radius: 7px; background: linear-gradient(135deg, rgba(32, 39, 73, .88), rgba(15, 23, 45, .95));
+                font-size: 12px; font-weight: 800; letter-spacing: .7px;
+                transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background .2s ease;
             }
-
             nav a:hover {
-                background: #8535e8;
+                color: #fff; transform: translateY(-2px);
+                border-color: var(--azul);
+                background: linear-gradient(110deg, rgba(75, 49, 139, .95), rgba(13, 87, 120, .95));
+                box-shadow: 0 0 18px rgba(53, 200, 255, .19);
             }
-
-            main {
-                max-width: 850px;
-                margin: 35px auto;
-                padding: 20px;
+            main { width: min(100% - 44px, 1360px); margin: 34px auto 55px; padding: 0; min-height: 52vh; }
+            main > * { min-width: 0; }
+            h1, h2, h3, h4 { line-height: 1.2; }
+            h2 { color: #c8b4ff; letter-spacing: .35px; }
+            p { color: #d6def3; }
+            .card, .grupo-itens, .build-secao, .build-campeao, .jogador {
+                color: var(--texto) !important;
+                background: linear-gradient(145deg, rgba(20, 27, 49, .96), rgba(10, 15, 30, .96)) !important;
+                border: 1px solid var(--linha) !important;
+                border-radius: 13px !important;
+                box-shadow: 0 12px 32px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.035) !important;
+                backdrop-filter: blur(12px);
             }
-
-            /* CAIXAS SECUNDÁRIAS */
-            .card {
-                background: transparent !important;
-                border: 2px solid black;
-                box-shadow: none;
-                backdrop-filter: none;
-                color: white;
+            .card { padding: clamp(18px, 2.4vw, 28px); margin: 0 0 20px; }
+            .card h2, .grupo-itens h3, .build-secao h3 { color: #c8b4ff; }
+            input, select, textarea {
+                width: 100%; max-width: 100%; padding: 13px 15px; margin: 8px 0 14px;
+                color: #fff; background: rgba(5, 10, 24, .96);
+                border: 1px solid rgba(112, 139, 255, .42); border-radius: 8px;
+                font: inherit; outline: none; transition: border-color .2s, box-shadow .2s;
             }
-
-            h2 {
-                color: #bd83ff;
+            input:focus, select:focus, textarea:focus {
+                border-color: var(--azul); box-shadow: 0 0 0 3px rgba(53,200,255,.12);
             }
-
-            input {
-                width: 100%;
-                padding: 14px;
-                margin: 10px 0;
-                background: #090711;
-                border: 1px solid #8545c9;
-                border-radius: 8px;
-                color: white;
-                font-size: 16px;
+            label { display: inline-block; color: #dbe5ff; font-weight: 700; margin-top: 7px; }
+            button, .botao, .build-fonte-link {
+                display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+                min-height: 43px; padding: 11px 19px; margin: 7px 5px 7px 0;
+                color: #fff !important; text-decoration: none; text-align: center;
+                font-size: 13px; font-weight: 900; letter-spacing: .65px;
+                border: 1px solid rgba(139, 174, 255, .68); border-radius: 7px;
+                background: linear-gradient(110deg, #6339c8, #285eae 58%, #087c9c);
+                box-shadow: 0 5px 18px rgba(47, 87, 205, .24), inset 0 1px 0 rgba(255,255,255,.18);
+                cursor: pointer; transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
             }
-
-            /* BOTÕES DO SITE - PRETO, BORDA PRETA E TEXTO BRANCO */
-            button, .botao {
-                display: inline-block;
-                background: #050505;
-                color: #ffffff;
-                padding: 13px 20px;
-                border: 2px solid #000000;
-                border-radius: 8px;
-                text-decoration: none;
-                font-size: 15px;
-                font-weight: bold;
-                cursor: pointer;
-                margin-top: 10px;
-                transition: background .18s ease, transform .18s ease;
+            button:hover, .botao:hover, .build-fonte-link:hover {
+                filter: brightness(1.2); transform: translateY(-2px);
+                box-shadow: 0 8px 23px rgba(53, 160, 255, .32), 0 0 14px rgba(155,101,255,.2);
             }
-
-            button:hover, .botao:hover {
-                background: #242424;
-                color: #ffffff;
-                transform: translateY(-1px);
-            }
-
-            .jogador {
-                padding: 14px;
-                margin: 10px 0;
-                background: #25183a;
-                border-radius: 8px;
-            }
-
-            .destaque {
-                color: #c38aff;
-            }
-
-            .grade-campeoes {
-                display: grid;
-                grid-template-columns:
-                    repeat(auto-fit, minmax(130px, 1fr));
-                gap: 12px;
-            }
-
+            button:active, .botao:active { transform: translateY(1px) scale(.98); }
+            a:focus-visible, button:focus-visible { outline: 2px solid var(--azul); outline-offset: 3px; }
+            .jogador { padding: 18px; margin: 12px 0; }
+            .destaque { color: #8fe7ff; }
+            .grade-campeoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 15px; }
             .campeao-card {
-                background: #25183a;
-                border: 1px solid #8545c9;
-                border-radius: 12px;
-                padding: 16px 8px;
-                text-align: center;
-                font-weight: bold;
-                min-height: 75px;
+                min-height: 90px; display: flex; align-items: center; justify-content: center;
+                padding: 16px 10px; color: #f5f5ff; text-align: center; font-weight: 900;
+                background: linear-gradient(145deg, rgba(36,43,77,.97), rgba(14,20,39,.98));
+                border: 1px solid rgba(108,145,255,.38); border-radius: 9px;
+                box-shadow: 0 8px 20px rgba(0,0,0,.22);
+                transition: transform .2s, border-color .2s, box-shadow .2s;
             }
-
-            .campeao-card:hover {
-                background: #51217d;
-                transform: scale(1.03);
-            }
-
-            .busca-campeao {
-                margin-bottom: 20px;
-            }
-
-            /* CAIXA PRINCIPAL TRANSPARENTE */
-            /* ATALHOS VISUAIS DA TELA INICIAL */
-            .inicio-atalhos {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 14px;
-                margin-top: 22px;
-            }
-
-            .atalho-jogo {
-                min-width: 0;
-                display: flex;
-                align-items: center;
-                gap: 13px;
-                padding: 16px;
-                color: white;
-                text-decoration: none;
-                border: 1px solid rgba(190, 130, 255, .55);
-                border-radius: 14px;
-                background: linear-gradient(135deg, rgba(45, 17, 72, .96), rgba(13, 8, 25, .94));
-                box-shadow: 0 8px 22px rgba(0,0,0,.28);
-                transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
-            }
-
-            .atalho-jogo:hover {
-                transform: translateY(-3px);
-                border-color: #c18aff;
-                box-shadow: 0 10px 25px rgba(139, 53, 232, .25);
-            }
-
-            .atalho-icone {
-                flex: 0 0 58px;
-                width: 58px;
-                height: 58px;
-                display: grid;
-                place-items: center;
-                border: 1px solid rgba(255,255,255,.22);
-                border-radius: 13px;
-                background: radial-gradient(circle at 30% 20%, #a96aff, #51217d 62%, #1a0d2a);
-            }
-
-            .atalho-icone svg {
-                width: 39px;
-                height: 39px;
-                fill: none;
-                stroke: #fff;
-                stroke-width: 2.7;
-                stroke-linecap: round;
-                stroke-linejoin: round;
-                filter: drop-shadow(0 2px 4px rgba(0,0,0,.45));
-            }
-
-            .icone-itens { background: radial-gradient(circle at 30% 20%, #e5bdff, #7540b8 60%, #211034); }
-            .icone-builds { background: radial-gradient(circle at 30% 20%, #8ce5dc, #286c83 60%, #102536); }
-            .icone-jogadores { background: radial-gradient(circle at 30% 20%, #ffd68a, #96602b 60%, #28182a); }
-
-            .atalho-texto { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-            .atalho-texto b { font-size: 14px; letter-spacing: .7px; }
-            .atalho-texto small { color: #d4c3e8; font-size: 12px; line-height: 1.35; }
-            .atalho-seta { margin-left: auto; color: #d7b2ff; font-size: 28px; }
-            .inicio-selo { color: #d7b2ff; font-size: 11px; letter-spacing: 2px; font-weight: bold; }
-            .inicio-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-            .inicio-hero .botao-secundario { background: #050505; color: #ffffff; border: 2px solid #000000; }
-
+            .campeao-card:hover { background: linear-gradient(145deg, #453080, #12516c); border-color: var(--azul); transform: translateY(-4px); box-shadow: 0 12px 26px rgba(30,145,220,.2); }
             .inicio-hero {
-                min-height: 420px;
-                padding: 45px 25px;
-                border: 2px solid black;
-                border-radius: 18px;
-                text-align: center;
-                background: transparent !important;
-                color: white;
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                box-shadow: none;
-                backdrop-filter: none;
+                position: relative; overflow: hidden; min-height: 430px; padding: clamp(35px, 6vw, 78px);
+                display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+                text-align: left; border: 1px solid rgba(116,151,255,.48); border-radius: 14px;
+                background: linear-gradient(90deg, rgba(6,10,24,.98), rgba(11,18,39,.84) 60%, rgba(15,28,56,.35)),
+                    url("{{ url_for('static', filename='wildrift2.png') }}") center/cover;
+                box-shadow: 0 22px 55px rgba(0,0,0,.4);
             }
-
-            .inicio-hero h2 {
-                color: white;
-                font-size: 36px;
-                text-shadow: none;
+            .inicio-selo { color: #78dfff; font-size: 11px; letter-spacing: 2.4px; font-weight: 900; }
+            .inicio-hero h2 { max-width: 780px; margin: 14px 0; color: white; font-size: clamp(30px, 5vw, 54px); font-weight: 950; text-shadow: 0 5px 25px #000; }
+            .inicio-hero p { max-width: 650px; color: #dce7ff; font-size: clamp(15px, 2vw, 19px); line-height: 1.7; }
+            .inicio-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+            .inicio-atalhos { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 15px; margin-top: 22px; }
+            .atalho-jogo {
+                min-width: 0; display: flex; align-items: center; gap: 13px; padding: 18px;
+                color: white; text-decoration: none; border: 1px solid rgba(107,145,255,.34);
+                border-radius: 10px; background: linear-gradient(145deg, rgba(24,32,59,.97), rgba(10,16,32,.98));
+                box-shadow: 0 9px 24px rgba(0,0,0,.25); transition: transform .2s, border-color .2s, box-shadow .2s;
             }
-
-            .inicio-hero p {
-                color: white;
-                font-size: 18px;
-                max-width: 550px;
-                line-height: 1.6;
+            .atalho-jogo:hover { transform: translateY(-4px); border-color: var(--azul); box-shadow: 0 12px 28px rgba(37,151,220,.19); }
+            .atalho-icone { flex: 0 0 52px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 9px; background: linear-gradient(135deg,#7545d7,#176f9c); }
+            .atalho-icone svg { width: 34px; height: 34px; fill: none; stroke: white; stroke-width: 2.5; }
+            .atalho-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+            .atalho-texto b { font-size: 13px; letter-spacing: .8px; }
+            .atalho-texto small { color: var(--suave); font-size: 11px; }
+            .atalho-seta { margin-left: auto; color: var(--azul); font-size: 25px; }
+            .inicio-hero .botao-secundario { background: linear-gradient(110deg,#202b4b,#151d34); }
+            .itens-container, .build-container { max-width: 1240px; margin: auto; }
+            .grupo-itens { padding: 20px; margin: 22px 0; }
+            .grupo-cabecalho { border-color: rgba(96,147,255,.4); }
+            .item-card, .build-item, .build-runa, .build-habilidade {
+                color: white; background: linear-gradient(145deg, rgba(31,40,70,.98), rgba(13,19,37,.98));
+                border: 1px solid rgba(111,145,255,.32); border-radius: 9px;
+                box-shadow: 0 7px 18px rgba(0,0,0,.2);
             }
-
-            .inicio-hero .botao {
-                margin: 10px;
+            .item-card h3 { color: #a9dfff; }
+            .item-preco { color: #8fe7ff; }
+            .itens-aviso, .itens-fonte { background: rgba(16,25,48,.92); border: 1px solid var(--linha); border-radius: 9px; }
+            .filtro-item { color: white; background: #172342; border: 1px solid #5269a5; border-radius: 6px; }
+            .filtro-item.ativo { background: linear-gradient(110deg,#6339c8,#087c9c); border-color: var(--azul); }
+            .build-campeao { padding: 24px; }
+            .build-secao { padding: 20px; margin: 20px 0; }
+            footer { text-align: center; padding: 28px 20px; color: #8998bd; background: rgba(5,8,18,.82); border-top: 1px solid rgba(107,130,255,.2); font-size: 12px; letter-spacing: .5px; }
+            @media (min-width: 1500px) { main { width: min(100% - 64px, 1440px); } }
+            @media (max-width: 900px) {
+                .inicio-atalhos { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                main { width: min(100% - 32px, 1360px); }
             }
-
-            footer {
-                text-align: center;
-                padding: 25px;
-                color: #88799c;
-            }
-
             @media (max-width: 600px) {
-                main {
-                    margin: 15px auto;
-                    padding: 15px;
-                }
-
-                .inicio-hero h2 {
-                    font-size: 27px;
-                }
+                body { background-attachment: scroll; }
+                header { padding: 22px 18px; }
+                nav { justify-content: flex-start; gap: 7px; padding: 10px; }
+                nav a { padding: 9px 11px; font-size: 10px; }
+                main { width: calc(100% - 22px); margin: 18px auto 35px; }
+                .inicio-hero { min-height: 360px; padding: 28px 20px; align-items: flex-start; }
+                .inicio-hero h2 { font-size: 30px; }
+                .inicio-hero p { font-size: 15px; }
                 .inicio-atalhos { grid-template-columns: 1fr; gap: 10px; }
                 .atalho-jogo { padding: 13px; }
-                .atalho-icone { flex-basis: 52px; width: 52px; height: 52px; }
-                .atalho-icone svg { width: 35px; height: 35px; }
+                .grade-campeoes { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+                .campeao-card { min-height: 76px; padding: 12px 7px; }
+                .card, .grupo-itens, .build-secao { padding: 14px; }
+                button, .botao { max-width: 100%; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
             }
         </style>
     </head>
-
     <body>
         <header>
             <h1>LEAGUE OF DESGRAÇA 😈</h1>
             <p>O campo de batalha começa aqui!</p>
         </header>
-
         <nav>
             <a href="/">INÍCIO</a>
             <a href="/jogadores">JOGADORES</a>
@@ -1062,9 +979,8 @@ def pagina(titulo, conteudo):
             <a href="/builds">BUILDS</a>
             <a href="/chat">CHAT GLOBAL</a>
             <a href="/desenvolvedor/login">DESENVOLVEDOR</a>
-			
-
             {% if logado %}
+                <a href="/perfil">MEU PERFIL</a>
                 <a href="/vincular-email">VINCULAR E-MAIL</a>
                 <a href="/sair">SAIR</a>
             {% else %}
@@ -1072,21 +988,11 @@ def pagina(titulo, conteudo):
                 <a href="/cadastro">CADASTRO</a>
             {% endif %}
         </nav>
-
-        <main>
-            {{ conteudo|safe }}
-        </main>
-
-        <footer>
-            LEAGUE OF DESGRAÇA © 2026
-            <br>Feito para quem nasceu para jogar!
-        </footer>
+        <main>{{ conteudo|safe }}</main>
+        <footer>LEAGUE OF DESGRAÇA © 2026<br>Feito para quem nasceu para jogar!</footer>
     </body>
     </html>
-    """,
-    titulo=titulo,
-    conteudo=conteudo,
-    logado="usuario" in session)
+    """, titulo=titulo, conteudo=conteudo, logado="usuario" in session)
 
 
 # GALERIA DE CAMPEOES
@@ -2675,21 +2581,7 @@ def perfil():
     </div>
     """
 
-    return render_template_string("""
-    <!DOCTYPE html>
-    <html lang="pt-br">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport"
-              content="width=device-width, initial-scale=1.0">
-        <title>Meu Perfil - League Of Desgraça</title>
-    </head>
-    <body style="background:#12091d;padding:20px;
-                 font-family:Arial,sans-serif;">
-        {{ conteudo|safe }}
-    </body>
-    </html>
-    """, conteudo=conteudo)
+    return pagina("Meu Perfil", conteudo)
 
 
 # INICIAR SERVIDOR
