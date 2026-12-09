@@ -53,6 +53,23 @@ def inserir_token_csrf(response):
                 html
             )
             response.set_data(html)
+
+    # Métricas de uso: ignora arquivos estáticos e rotas administrativas.
+    try:
+        if not request.path.startswith(("/static/", "/desenvolvedor")):
+            banco = conectar()
+            banco.execute(
+                "INSERT INTO eventos_site (rota, metodo, status) VALUES (?, ?, ?)",
+                (request.path[:180], request.method[:10], int(response.status_code))
+            )
+            banco.execute(
+                "DELETE FROM eventos_site WHERE criado_em < datetime('now', '-30 days', 'localtime')"
+            )
+            banco.commit()
+            banco.close()
+    except Exception:
+        pass
+
     return response
 
 
@@ -97,6 +114,21 @@ def criar_banco():
             mensagem TEXT NOT NULL,
             criada_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )
+    """)
+
+    # MONITORAMENTO DO SITE: registra rota, método e status, sem IP ou dados pessoais.
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS eventos_site (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rota TEXT NOT NULL,
+            metodo TEXT NOT NULL,
+            status INTEGER NOT NULL,
+            criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )
+    """)
+    banco.execute("""
+        CREATE INDEX IF NOT EXISTS idx_eventos_site_data
+        ON eventos_site(criado_em)
     """)
 
     # Conta de desenvolvedor opcional, configurada por variáveis de ambiente.
@@ -2389,23 +2421,62 @@ def painel_desenvolvedor():
     total_mensagens = banco.execute(
         "SELECT COUNT(*) FROM mensagens_chat"
     ).fetchone()[0]
+    total_visitas = banco.execute("""
+        SELECT COUNT(*) FROM eventos_site
+        WHERE criado_em >= datetime('now', '-7 days', 'localtime')
+    """).fetchone()[0]
+    rotas_visitadas = banco.execute("""
+        SELECT COUNT(DISTINCT rota) FROM eventos_site
+        WHERE criado_em >= datetime('now', '-7 days', 'localtime')
+    """).fetchone()[0]
+    total_erros = banco.execute("""
+        SELECT COUNT(*) FROM eventos_site
+        WHERE status >= 400
+          AND criado_em >= datetime('now', '-7 days', 'localtime')
+    """).fetchone()[0]
+    paginas_populares = banco.execute("""
+        SELECT rota, COUNT(*) AS visitas
+        FROM eventos_site
+        WHERE criado_em >= datetime('now', '-7 days', 'localtime')
+        GROUP BY rota ORDER BY visitas DESC LIMIT 5
+    """).fetchall()
+    erros_recentes = banco.execute("""
+        SELECT rota, status, criado_em FROM eventos_site
+        WHERE status >= 400
+        ORDER BY id DESC LIMIT 8
+    """).fetchall()
     banco.close()
 
     conteudo = f"""
     <div class="card">
-        <h2>👑 PAINEL DO DESENVOLVEDOR</h2>
+        <h2>👑 PAINEL MASTER — LEAGUE OF DESGRAÇA</h2>
+        <p>🟢 Aplicação respondeu ao abrir este painel.</p>
+        <p>Visitas registradas nos últimos 7 dias: <b>{total_visitas}</b></p>
+        <p>Páginas diferentes acessadas: <b>{rotas_visitadas}</b></p>
+        <p>Respostas com erro (HTTP 4xx/5xx): <b>{total_erros}</b></p>
         <p>Contas cadastradas: <b>{len(lista)}</b></p>
         <p>Mensagens no chat: <b>{total_mensagens}</b></p>
-        <a class="botao" href="/chat">ABRIR CHAT</a>
+        <a class="botao" href="/chat">ABRIR CHAT GLOBAL</a>
         <a class="botao" href="/desenvolvedor/sair">SAIR DO PAINEL</a>
-        <form method="POST" action="/desenvolvedor/limpar-chat"
-              onsubmit="return confirm('Apagar todas as mensagens do chat?');">
-            <button type="submit">APAGAR TODAS AS MENSAGENS DO CHAT</button>
-        </form>
     </div>
+    <div class="card">
+        <h2>📊 PÁGINAS MAIS ACESSADAS — 7 DIAS</h2>
     <div class="card">
         <h2>👥 GERENCIAR JOGADORES</h2>
     """
+
+    if paginas_populares:
+        for rota, visitas in paginas_populares:
+            conteudo += f"<p><b>{escape(rota)}</b> — {visitas} acessos</p>"
+    else:
+        conteudo += "<p>Ainda não há visitas registradas.</p>"
+    conteudo += "</div><div class='card'><h2>🚨 ERROS RECENTES</h2>"
+    if erros_recentes:
+        for rota, status, quando in erros_recentes:
+            conteudo += f"<p>HTTP {status} — <b>{escape(rota)}</b> — {escape(quando)}</p>"
+    else:
+        conteudo += "<p>Nenhuma resposta com erro registrada.</p>"
+    conteudo += "</div><div class='card'><h2>👥 GERENCIAR JOGADORES</h2>"
 
     if not lista:
         conteudo += "<p>Nenhum jogador cadastrado.</p>"
