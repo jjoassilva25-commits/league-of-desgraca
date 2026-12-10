@@ -1849,37 +1849,73 @@ def carregar_estatisticas_campeoes():
     return dados
 
 
-def renderizar_detalhes_build(runas, feiticos, ordem):
-    """Exibe runas, feitiços e habilidades em peças visuais compactas."""
+def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
+    """Renderiza ícones reais de Wild Rift para runas, feitiços e habilidades."""
     def tokens(valor):
         return [parte.strip() for parte in re.split(r"[|,;]", str(valor or "")) if parte.strip()]
 
-    def simbolo(tipo, nome):
-        texto = nome.casefold()
-        if tipo == "runa":
-            if any(p in texto for p in ("conquistador", "impacto", "eletrocutar", "brutal")):
-                return "⚔️"
-            if any(p in texto for p in ("demolir", "osso", "resist", "revestido")):
-                return "🛡️"
-            if any(p in texto for p in ("crescimento", "persever", "espírito", "tenacidade")):
-                return "🌿"
-            if any(p in texto for p in ("cria", "aery", "cometa", "invocar")):
-                return "✨"
-            return "🔮"
-        if tipo == "feitico":
-            if "incend" in texto or "ignite" in texto:
-                return "🔥"
-            if "flash" in texto:
-                return "⚡"
-            if "exaust" in texto:
-                return "❄️"
-            if "cura" in texto or "heal" in texto:
-                return "💚"
-            if "fantasma" in texto or "ghost" in texto:
-                return "👻"
-            return "✨"
-        return nome.upper() if nome.upper() in ("Q", "W", "E", "R") else "✦"
+    def url_icone_arquivo(nome):
+        return "https://wiki.leagueoflegends.com/en-us/Special:Redirect/file/" + quote(nome)
 
+    runas_wildrift = {
+        "conquistador": "Conqueror (Wild Rift) rune.png",
+        "demolir": "Demolish (Wild Rift) rune.png",
+        "osso revestido": "Bone Plating (Wild Rift) rune.png",
+        "crescimento excessivo": "Overgrowth (Wild Rift) rune.png",
+        "impacto repentino": "Sudden Impact (Wild Rift) rune.png",
+        "triunfo": "Triumph (Wild Rift) rune.png",
+        "brutal": "Brutal (Wild Rift) rune.png",
+        "fraqueza": "Weakness (Wild Rift) rune.png",
+        "segunda chance": "Second Wind (Wild Rift) rune.png",
+        "ventos revigorantes": "Second Wind (Wild Rift) rune.png",
+        "perseverança": "Perseverance (Wild Rift) rune.png",
+        "aery": "Aery (Wild Rift) rune.png",
+        "eletrocutar": "Electrocute (Wild Rift) rune.png",
+        "ímpeto gradual": "Phase Rush (Wild Rift) rune.png",
+        "agilidade nos pés": "Fleet Footwork (Wild Rift) rune.png",
+        "aperto dos mortos-vivos": "Grasp of the Undying (Wild Rift) rune.png",
+        "pós-choque": "Aftershock (Wild Rift) rune.png",
+        "ritmo fatal": "Lethal Tempo (Wild Rift) rune.png",
+        "primeiro ataque": "First Strike (Wild Rift) rune.png",
+        "fonte da vida": "Font of Life (Wild Rift) rune.png",
+        "coragem do colosso": "Courage of the Colossus (Wild Rift) rune.png",
+        "orbe anulador": "Nullifying Orb (Wild Rift) rune.png",
+        "ventos revigorantes": "Second Wind (Wild Rift) rune.png",
+        "lealdade": "Loyalty (Wild Rift) rune.png",
+        "revitalizar": "Revitalize (Wild Rift) rune.png",
+        "chamuscar": "Scorch (Wild Rift) rune.png",
+        "golpe de escudo": "Shield Bash (Wild Rift) rune.png",
+        "guloseima": "Sweet Tooth (Wild Rift) rune.png",
+        "transcendência": "Transcendence (Wild Rift) rune.png",
+        "manto de nimbus": "Nimbus Cloak (Wild Rift) rune.png",
+        "faixa de fluxo de mana": "Manaflow Band (Wild Rift) rune.png",
+        "cria-trilhas": "Pathfinder (Wild Rift) rune.png",
+        "caça ardilosa": "Ingenious Hunter (Wild Rift) rune.png",
+    }
+    feiticos_wildrift = {
+        "flash": "Flash (Wild Rift).png",
+        "incendiar": "Ignite (Wild Rift).png",
+        "ignite": "Ignite (Wild Rift).png",
+        "fantasma": "Ghost (Wild Rift).png",
+        "ghost": "Ghost (Wild Rift).png",
+        "cura": "Heal (Wild Rift).png",
+        "heal": "Heal (Wild Rift).png",
+        "exaustão": "Exhaust (Wild Rift).png",
+        "exaustao": "Exhaust (Wild Rift).png",
+        "barreira": "Barrier (Wild Rift).png",
+        "purificar": "Cleanse (Wild Rift).png",
+        "smite": "Smite (Wild Rift).png",
+    }
+    habilidades_wildrift = {
+        "aatrox": {
+            "Q": "Aatrox The Darkin Blade WR.png",
+            "W": "Aatrox Infernal Chains WR.png",
+            "E": "Aatrox Umbral Dash WR.png",
+            "R": "Aatrox World Ender WR.png",
+        }
+    }
+    campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
+    habilidades = habilidades_wildrift.get(campeao_chave, {})
     secoes = []
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
         partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
@@ -1887,11 +1923,28 @@ def renderizar_detalhes_build(runas, feiticos, ordem):
             partes = ["Não informado"]
         blocos = ""
         for nome in partes:
+            nome_chave = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().casefold()
+            arquivo = None
+            if tipo == "runa":
+                arquivo = runas_wildrift.get(nome_chave)
+            elif tipo == "feitico":
+                arquivo = feiticos_wildrift.get(nome_chave)
+            elif tipo == "habilidade":
+                arquivo = habilidades.get(nome.upper())
+            if arquivo:
+                imagem = (
+                    '<img class="campeao-build-detalhe-imagem" src="' +
+                    str(escape(url_icone_arquivo(arquivo))) + '" alt="' +
+                    str(escape(nome)) + '" loading="lazy" '
+                    'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                )
+                fallback = '<span class="campeao-build-detalhe-fallback" style="display:none">' + str(escape(nome)) + '</span>'
+            else:
+                imagem = ""
+                fallback = '<span class="campeao-build-detalhe-fallback">' + str(escape(nome)) + '</span>'
             blocos += (
-                '<div class="campeao-build-detalhe-item">'
-                '<span class="campeao-build-detalhe-icone campeao-build-detalhe-' + tipo + '">' +
-                str(escape(simbolo(tipo, nome))) + '</span><b>' +
-                str(escape(nome)) + '</b></div>'
+                '<div class="campeao-build-detalhe-item">' + imagem + fallback +
+                '<b>' + str(escape(nome)) + '</b></div>'
             )
         secoes.append('<div class="campeao-build-detalhe-grupo"><small>' + titulo +
                       '</small><div class="campeao-build-detalhe-lista">' + blocos + '</div></div>')
@@ -1946,7 +1999,7 @@ def renderizar_builds_externas(campeao):
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Itens na sequência sugerida · 5 itens + botas</p>'
             '<div class="campeao-build-itens">' + blocos_itens + '</div>' +
-            renderizar_detalhes_build(runas, feiticos, ordem) +
+            renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
             '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
             ' · Dados da fonte: ' + str(escape(data_fonte)) +
@@ -2076,7 +2129,7 @@ def renderizar_builds_recomendadas(campeao):
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Ordem sugerida de compra dentro da partida</p>'
             '<div class="campeao-build-itens">' + visuais_itens + '</div>' +
-            renderizar_detalhes_build(runas, feiticos, ordem) +
+            renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
             '<div class="campeao-build-estatisticas"><span><b>' + percentual +
             '</b><small>taxa de vitória</small></span><span><b>' + str(partidas) +
             '</b><small>partidas analisadas</small></span><span><b>' +
@@ -2330,6 +2383,8 @@ def perfil_campeao(nome):
     .campeao-build-detalhe-grupo>small {{ display:block; margin-bottom:8px; color:#d69cff; font-size:10px; font-weight:900; letter-spacing:1px; }}
     .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
     .campeao-build-detalhe-item {{ min-width:58px; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
+    .campeao-build-detalhe-imagem {{ width:44px; height:44px; object-fit:contain; border-radius:7px; }}
+    .campeao-build-detalhe-fallback {{ min-width:44px; min-height:44px; display:grid; place-items:center; color:#e8c8ff; font-size:12px; font-weight:900; text-align:center; }}
     .campeao-build-detalhe-icone {{ width:42px; height:42px; display:grid; place-items:center; border:1px solid #9e69c1; border-radius:9px; background:radial-gradient(circle at 35% 25%,#49305e,#171020 72%); font-size:23px; }}
     .campeao-build-detalhe-habilidade {{ color:#fff; font-size:20px; font-weight:1000; font-family:Arial,sans-serif; text-shadow:0 0 10px #d52cff; }}
     .campeao-build-detalhe-item b {{ color:#f4e9ff; font-size:10px; line-height:1.2; overflow-wrap:anywhere; }}
