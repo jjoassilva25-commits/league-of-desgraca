@@ -2251,6 +2251,59 @@ Lágrima da Deusa|400|Magia
 Anel da Revelação|300|Magia
 """.strip().splitlines()
 
+# IDs dos ícones oficiais do Data Dragon para itens com correspondência conhecida.
+# Itens sem correspondência mantêm o fallback visual da categoria.
+ITEM_ICONES = {
+    "Capuz da Morte de Rabadon": "3089",
+    "Gume do Infinito": "3031",
+    "Força da Trindade": "3078",
+    "Ampulheta de Zhonya": "3157",
+    "Dança da Morte": "6333",
+    "Lembranças do Lorde Dominik": "3036",
+    "Anjo Guardião": "3026",
+    "Sedenta por Sangue": "3072",
+    "Sinal de Sterak": "3053",
+    "Espada do Rei Destruído": "3153",
+    "Cajado do Arcanjo": "3003",
+    "Manamune": "3004",
+    "Muramana": "3004",
+    "Cajado do Vazio": "3135",
+    "Dente de Na'Shor": "3115",
+    "Égide de Fogo Solar": "3068",
+    "Armadura de Espinhos": "3075",
+    "Armadura de Warmog": "3083",
+    "Couraça do Defunto": "3742",
+    "Eco de Luden": "6655",
+    "Perdição de Lich": "3100",
+    "Presságio de Randuin": "3143",
+    "Cetro de Cristal de Rylai": "3116",
+    "Foco do Horizonte": "4628",
+    "Adagas Rápidas Navori": "6675",
+    "Canhão Fumegante": "3087",
+    "Dançarina Fantasma": "3046",
+    "Furacão de Runaan": "3085",
+    "Morellonomicon": "3165",
+    "Bênção de Mikael": "3222",
+    "Eco Harmônico": "3107",
+    "Hino Bélico de Shurelya": "2065",
+    "Medalhão dos Solari de Ferro": "3190",
+    "Juramento do Cavaleiro": "3109",
+    "Convergência de Zeke": "3050",
+    "Máscara Abissal": "8020",
+    "Cutelo Negro": "3071",
+    "Lâmina Fantasma de Youmuu": "3142",
+    "Presa da Serpente": "6695",
+    "Eclipse": "6692",
+    "Mata-Cráquens": "6672",
+    "Colhedor de Essência": "3508",
+    "A Coletora": "6676",
+    "Último Sussurro": "3035",
+    "Botas da Velocidade": "1001",
+    "Botas de Mana": "3020",
+    "Passos de Mercúrio": "3111",
+    "Grevas Bélicas": "3006"
+}
+
 # Ícones externos removidos: usamos fallback local para não depender de fontes de terceiros.
 def descricao_item(nome, categoria):
     nome_lower = nome.lower()
@@ -2325,11 +2378,11 @@ def itens():
             nome_html = escape(nome)
             categoria_html = escape(categoria)
             descricao = escape(descricao_item(nome, categoria))
-            id_icone = None
+            id_icone = ITEM_ICONES.get(nome)
             imagem_item = (
-                f'<img class="item-imagem" src="/icons/items/{id_icone}.webp" '
+                f'<img class="item-imagem" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/{id_icone}.png" '
                 f'alt="Ícone de {nome_html}" loading="lazy" '
-                f'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'inline\';">'
+                f'onerror="this.style.display=\\'none\\'; this.nextElementSibling.style.display=\\'inline\\';">'
                 if id_icone else ''
             )
             cards += f"""
