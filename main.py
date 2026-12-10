@@ -2740,6 +2740,235 @@ def perfil():
     return pagina("Meu Perfil", conteudo)
 
 
+
+# SEO: robots.txt e sitemap.xml para indexação pública do Google.
+@app.route("/robots.txt")
+def robots_txt():
+    conteudo = """User-agent: *
+Allow: /
+Disallow: /desenvolvedor
+Disallow: /login
+Disallow: /cadastro
+Disallow: /perfil
+Disallow: /sair
+Disallow: /recuperar-senha
+Disallow: /redefinir-senha
+Disallow: /api/
+
+Sitemap: https://league-of-desgraca.onrender.com/sitemap.xml
+"""
+    return conteudo, 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    base = request.url_root.rstrip("/")
+    paginas_publicas = [
+        ("", "1.0"),
+        ("/campeoes", "0.9"),
+        ("/jogadores", "0.8"),
+        ("/itens", "0.8"),
+        ("/builds", "0.9"),
+    ]
+    urls = [
+        f"<url><loc>{base}{caminho}</loc><changefreq>weekly</changefreq><priority>{prioridade}</priority></url>"
+        for caminho, prioridade in paginas_publicas
+    ]
+
+    campeoes_sitemap = [
+    "Aatrox",
+    "Ahri",
+    "Akali",
+    "Akshan",
+    "Alistar",
+    "Ambessa",
+    "Amumu",
+    "Annie",
+    "Ashe",
+    "Aurelion Sol",
+    "Aurora",
+    "Bardo",
+    "Blitzcrank",
+    "Brand",
+    "Braum",
+    "Caitlyn",
+    "Camille",
+    "Cho'Gath",
+    "Corki",
+    "Darius",
+    "Diana",
+    "Dr. Mundo",
+    "Draven",
+    "Ekko",
+    "Evelynn",
+    "Ezreal",
+    "Fiddlesticks",
+    "Fiora",
+    "Fizz",
+    "Galio",
+    "Garen",
+    "Gnar",
+    "Gragas",
+    "Graves",
+    "Gwen",
+    "Hecarim",
+    "Heimerdinger",
+    "Hwei",
+    "Irelia",
+    "Janna",
+    "Jarvan IV",
+    "Jax",
+    "Jayce",
+    "Jhin",
+    "Jinx",
+    "K'Sante",
+    "Kai'Sa",
+    "Kalista",
+    "Karma",
+    "Kassadin",
+    "Katarina",
+    "Kayle",
+    "Kayn",
+    "Kennen",
+    "Kha'Zix",
+    "Kindred",
+    "Kog'Maw",
+    "Lee Sin",
+    "Leona",
+    "Lillia",
+    "Lissandra",
+    "Lucian",
+    "Lulu",
+    "Lux",
+    "Malphite",
+    "Maokai",
+    "Master Yi",
+    "Mel",
+    "Milio",
+    "Miss Fortune",
+    "Mordekaiser",
+    "Morgana",
+    "Nami",
+    "Nasus",
+    "Nautilus",
+    "Nidalee",
+    "Nilah",
+    "Nocturne",
+    "Norra",
+    "Nunu e Willump",
+    "Olaf",
+    "Orianna",
+    "Ornn",
+    "Pantheon",
+    "Poppy",
+    "Pyke",
+    "Rakan",
+    "Rammus",
+    "Rek'Sai",
+    "Rell",
+    "Renekton",
+    "Rengar",
+    "Riven",
+    "Rumble",
+    "Ryze",
+    "Samira",
+    "Senna",
+    "Seraphine",
+    "Sett",
+    "Shen",
+    "Shyvana",
+    "Singed",
+    "Sion",
+    "Sivir",
+    "Skarner",
+    "Smolder",
+    "Sona",
+    "Soraka",
+    "Swain",
+    "Sylas",
+    "Syndra",
+    "Taliyah",
+    "Talon",
+    "Teemo",
+    "Thresh",
+    "Tristana",
+    "Tryndamere",
+    "Twisted Fate",
+    "Twitch",
+    "Urgot",
+    "Varus",
+    "Vayne",
+    "Veigar",
+    "Vel'Koz",
+    "Vex",
+    "Vi",
+    "Viego",
+    "Viktor",
+    "Vladimir",
+    "Volibear",
+    "Warwick",
+    "Wukong",
+    "Xayah",
+    "Xin Zhao",
+    "Yasuo",
+    "Yone",
+    "Yunara",
+    "Yuumi",
+    "Zed",
+    "Zeri",
+    "Ziggs",
+    "Zilean",
+    "Zoe",
+    "Zyra"
+]
+    for nome in campeoes_sitemap:
+        caminho = "/campeao/" + quote(nome, safe="")
+        urls.append(
+            f"<url><loc>{base}{caminho}</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>"
+        )
+
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        + "".join(urls)
+        + "</urlset>"
+    )
+    return xml, 200, {"Content-Type": "application/xml; charset=utf-8"}
+
+
+@app.after_request
+def adicionar_metadados_seo(response):
+    if response.mimetype == "text/html":
+        html = response.get_data(as_text=True)
+        if "</head>" in html.lower():
+            caminho = request.path.lower()
+            noindex = caminho.startswith((
+                "/login", "/cadastro", "/perfil", "/desenvolvedor",
+                "/recuperar-senha", "/redefinir-senha"
+            ))
+            robots = "noindex, nofollow" if noindex else "index, follow"
+            url_canonica = escape(request.url_root.rstrip("/") + request.path)
+            descricao = (
+                "League Of Desgraça: guias, campeões, builds, itens e ranking "
+                "da comunidade de Wild Rift."
+            )
+            metadados = (
+                '<meta name="description" content="' + descricao + '">'
+                '<meta name="robots" content="' + robots + '">'
+                '<link rel="canonical" href="' + str(url_canonica) + '">'
+                '<meta property="og:site_name" content="League Of Desgraça">'
+                '<meta property="og:type" content="website">'
+                '<meta property="og:url" content="' + str(url_canonica) + '">'
+                '<meta property="og:description" content="' + descricao + '">'
+            )
+            if 'name="description"' not in html.lower():
+                pos = html.lower().rfind("</head>")
+                html = html[:pos] + metadados + html[pos:]
+                response.set_data(html)
+    return response
+
+
+
 # INICIAR SERVIDOR
 # O Gunicorn importa este módulo sem executar o bloco __main__.
 # Por isso, inicializamos as tabelas ao carregar a aplicação.
