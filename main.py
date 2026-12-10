@@ -2076,7 +2076,7 @@ def renderizar_builds_recomendadas(campeao):
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Ordem sugerida de compra dentro da partida</p>'
             '<div class="campeao-build-itens">' + visuais_itens + '</div>' +
-            renderizar_detalhes_build(runas, feiticos, ordem)
+            renderizar_detalhes_build(runas, feiticos, ordem) +
             '<div class="campeao-build-estatisticas"><span><b>' + percentual +
             '</b><small>taxa de vitória</small></span><span><b>' + str(partidas) +
             '</b><small>partidas analisadas</small></span><span><b>' +
