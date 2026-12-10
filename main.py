@@ -2412,7 +2412,27 @@ ITEM_ICONES = {
     "Adaga": "dagger",
     "Botas da Velocidade": "boots-of-speed",
     "Lágrima da Deusa": "tear-of-the-goddess",
-    "Anel da Revelação": "ring-of-revelation"
+    "Anel da Revelação": "ring-of-revelation",
+    "Cimitarra Mercurial": "https://cdn-guide.wildlegends.net/production/item/ZHEIu-XNytygpnrVVKlO1zDZxxbf8bhu.webp",
+    "Cajado do Vazio": "https://wildlegends.net/_ipx/w_160&q_80/items/3135.png",
+    "Chuva de Canivete": "https://wildlegends.net/_ipx/w_160&q_80/items/3095.png",
+    "Criptoflora": "https://wildlegends.net/_ipx/w_160&q_80/items/3137.png",
+    "Véu da Banshee": "https://wildlegends.net/_ipx/w_160&q_80/items/3102.png",
+    "Maldição Sanguessuga": "https://wildlegends.net/_ipx/w_160&q_80/items/4010.png",
+    "Tocha de Chamas Negras": "https://wildlegends.net/_ipx/w_160&q_80/items/2503.png",
+    "Manto da Aurora": "https://cdn-guide.wildlegends.net/production/item/u7Hphh_znMVXXZxG-3w36Y2LnkZDotqL.png",
+    "Manto da Meia-noite": "https://cdn-guide.wildlegends.net/production/item/IHio0EBM-p_lpQ_iIRzYVrWWdB7tMxcF.png",
+    "Armorcrusher Boots": "https://cdn-guide.wildlegends.net/production/item/LReBaPgnIO3Hn1ewgvt12ZkXB7hL8sd8.webp",
+    "Esmagadores Acorrentados": "https://cdn-guide.wildlegends.net/production/item/mHFmOwSaHbkCu1Qfzb3YdKJ0hWN3ln5-.webp",
+    "Immortal Treads": "https://cdn-guide.wildlegends.net/production/item/YODvryAH7TYoxKHEuImpRw-s3mufypJZ.webp",
+    "Lucidez Escarlate": "https://cdn-guide.wildlegends.net/production/item/4Vnkie2ZPdZ4nYR9F4wyg_5jOV3C0p0c.webp",
+    "Bastião da Montanha": "https://cdn-guide.wildlegends.net/production/item/49BkUT_u_aJMBr6pjSmin80B6HgJKIFH.png",
+    "Foice da Névoa Negra": "https://cdn-guide.wildlegends.net/production/item/k85MDd_Y5K85gqayJ2gLzI0NwfhGmXTG.webp",
+    "Barreira Verdejante": "https://cdn-guide.wildlegends.net/production/item/_MyjhAKYTz8Zz38DnCtnqWF500WVAMrY.webp",
+    "Ametista do Vazio": "https://cdn-guide.wildlegends.net/production/item/Nf14HISQZNBFFK_Vy0oK_gmac2wOS5WA.webp",
+    "Cinzas do Destino": "https://cdn-guide.wildlegends.net/production/item/bgZxyEcWTwM5322dcdvwspts86Aph1Wd.webp",
+    "Couraça Lunar Alada": "https://wildlegends.net/_ipx/w_160&q_80/items/3066.png",
+    "Espelho de Bandópolis": "https://cdn-guide.wildlegends.net/production/item/fkOv6pt32JCqhASTo3XW06TQXu7Qpoq7.webp"
 }
 # Ícones externos removidos: usamos fallback local para não depender de fontes de terceiros.
 def descricao_item(nome, categoria):
@@ -2490,7 +2510,7 @@ def itens():
             descricao = escape(descricao_item(nome, categoria))
             id_icone = ITEM_ICONES.get(nome)
             imagem_item = (
-                f'<img class="item-imagem" src="https://assets.riftgg.app/items/{id_icone}.webp" '
+                f'<img class="item-imagem" src="{id_icone if id_icone.startswith("https://") else f"https://assets.riftgg.app/items/{id_icone}.webp"}" '
                 f'alt="Ícone de {nome_html}" loading="lazy" '
                 f"onerror=\"this.style.display='none'; this.nextElementSibling.style.display='inline';\">"
                 if id_icone else ''
