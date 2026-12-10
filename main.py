@@ -181,6 +181,21 @@ def criar_banco():
             atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )
     """)
+    # Migração compatível: adiciona dados amostrais às builds já cadastradas.
+    colunas_builds = {
+        linha[1] for linha in banco.execute("PRAGMA table_info(builds_curadas)").fetchall()
+    }
+    novas_colunas_builds = {
+        "amostra_inicio": "TEXT NOT NULL DEFAULT ''",
+        "amostra_fim": "TEXT NOT NULL DEFAULT ''",
+        "partidas": "INTEGER NOT NULL DEFAULT 0",
+        "vitorias_amostra": "INTEGER NOT NULL DEFAULT 0",
+        "presenca": "REAL NOT NULL DEFAULT 0"
+    }
+    for nome, tipo in novas_colunas_builds.items():
+        if nome not in colunas_builds:
+            banco.execute(f"ALTER TABLE builds_curadas ADD COLUMN {nome} {tipo}")
+
     banco.execute("""
         CREATE INDEX IF NOT EXISTS idx_builds_curadas_busca
         ON builds_curadas(campeao, rota, ativo, prioridade DESC)
@@ -2437,6 +2452,21 @@ def itens():
 
 
 # BUILDS DOS CAMPEOES
+def pontuacao_confiavel_build(vitorias, partidas):
+    """Limite inferior de Wilson: reduz a vantagem de builds com amostras pequenas."""
+    if partidas <= 0:
+        return 0.0
+    z = 1.96
+    proporcao = vitorias / partidas
+    denominador = 1 + (z * z / partidas)
+    centro = proporcao + (z * z / (2 * partidas))
+    margem = z * (
+        (proporcao * (1 - proporcao) / partidas) +
+        (z * z / (4 * partidas * partidas))
+    ) ** 0.5
+    return (centro - margem) / denominador
+
+
 @app.route("/builds")
 def builds():
     campeao_solicitado = request.args.get("campeao", "").strip()[:50]
@@ -2450,9 +2480,16 @@ def builds():
     consulta = """
         SELECT campeao, rota, titulo, itens, runas, feiticos,
                ordem_habilidades, observacao, fonte_nome, fonte_url,
-               patch, prioridade, atualizado_em
+               patch, prioridade, atualizado_em, amostra_inicio, amostra_fim,
+               partidas, vitorias_amostra, presenca
         FROM builds_curadas
         WHERE ativo = 1
+          AND amostra_inicio <> ''
+          AND amostra_fim >= date('now', '-20 days', 'localtime')
+          AND amostra_fim <= date('now', 'localtime')
+          AND partidas >= 30
+          AND vitorias_amostra >= 0
+          AND vitorias_amostra <= partidas
     """
     parametros = []
     if campeao_solicitado:
@@ -2461,7 +2498,7 @@ def builds():
     if rota:
         consulta += " AND rota = ?"
         parametros.append(rota)
-    consulta += " ORDER BY campeao COLLATE NOCASE, rota, prioridade DESC, atualizado_em DESC"
+    consulta += " ORDER BY campeao COLLATE NOCASE, rota, amostra_fim DESC"
     registros = banco.execute(consulta, parametros).fetchall()
     banco.close()
 
@@ -2469,49 +2506,77 @@ def builds():
     for registro in registros:
         chave = (registro[0], registro[1])
         grupos.setdefault(chave, [])
-        if len(grupos[chave]) < 3:
-            grupos[chave].append(registro)
+        grupos[chave].append(registro)
+
+    cards = ""
+    for (campeao, rota_grupo), builds_grupo in grupos.items():
+        # Uma configuração pode ter mais de um registro histórico; usa o registro
+        # mais recente por configuração para não contar a mesma amostra duas vezes.
+        unicas = {}
+        for registro in builds_grupo:
+            chave_build = (
+                registro[2].strip().casefold(),
+                registro[3].strip().casefold(),
+                registro[4].strip().casefold(),
+                registro[5].strip().casefold()
+            )
+            if chave_build not in unicas or registro[14] > unicas[chave_build][14]:
+                unicas[chave_build] = registro
+
+        classificadas = []
+        for registro in unicas.values():
+            partidas = int(registro[15] or 0)
+            vitorias = int(registro[16] or 0)
+            if partidas < 30 or vitorias > partidas:
+                continue
+            taxa = (vitorias / partidas) * 100
+            confianca = pontuacao_confiavel_build(vitorias, partidas)
+            classificadas.append((confianca, partidas, taxa, registro))
+        classificadas.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        if not classificadas:
+            continue
+
+        cards += '<section class="build-grupo"><h3>' + escape(campeao) + ' — ' + escape(rota_grupo) + '</h3>'
+        for posicao, (_, partidas, taxa, registro) in enumerate(classificadas[:3], 1):
+            (nome, funcao, titulo, itens, runas, feiticos, ordem, observacao,
+             fonte_nome, fonte_url, patch, prioridade, atualizado, inicio_amostra,
+             fim_amostra, total_partidas, total_vitorias, presenca) = registro
+            lista_itens = [x.strip() for x in itens.split("|") if x.strip()]
+            itens_html = "".join('<li>' + escape(item) + '</li>' for item in lista_itens)
+            cards += f"""
+            <article class="build-card">
+                <div class="build-card-topo"><b>#{posicao} · BUILD MAIS CONSISTENTE</b><span>{escape(patch or 'Patch não informado')}</span></div>
+                <h4>{escape(titulo)}</h4>
+                <p><b>Itens:</b></p><ul>{itens_html or '<li>Não informado</li>'}</ul>
+                <p><b>Runas:</b> {escape(runas or 'Não informado')}</p>
+                <p><b>Feitiços:</b> {escape(feiticos or 'Não informado')}</p>
+                <p><b>Ordem de habilidades:</b> {escape(ordem or 'Não informado')}</p>
+                <p><b>Taxa de vitória:</b> {taxa:.1f}% · <b>Partidas:</b> {partidas}</p>
+                <p><b>Vitórias:</b> {int(total_vitorias)} · <b>Presença:</b> {float(presenca or 0):.1f}%</p>
+                <p><b>Amostra:</b> {escape(inicio_amostra)} a {escape(fim_amostra)}</p>
+                <p>{escape(observacao or '')}</p>
+                <p class="build-nota">Fonte: {escape(fonte_nome)} · Registro cadastrado: {escape(atualizado)}</p>
+                <a class="build-fonte-link" href="{escape(fonte_url)}" target="_blank" rel="noopener noreferrer">CONFERIR FONTE ↗</a>
+            </article>
+            """
+        cards += '</section>'
 
     links = [
-        ("Wild Rift Tools", "https://wildrifttools.com/guides/", "Guias revisados, builds por função, runas, combos e posicionamento."),
-        ("Rift Nexus Brasil", "https://riftnexusbrasil.com.br/builds", "Builds em português; confira a região e o patch informados."),
-        ("WildRiftFire", "https://www.wildriftfire.com/", "Guias de campeões e estratégias da comunidade."),
-        ("RiftGG", "https://www.riftgg.app/en/champions", "Builds e guias compartilhados pela comunidade."),
-        ("Wild Rift Guides", "https://wildriftguides.gg/", "Guias e configurações publicadas por jogadores.")
+        ("Wild Rift Tools", "https://wildrifttools.com/guides/", "Guias e builds por função."),
+        ("Rift Nexus Brasil", "https://riftnexusbrasil.com.br/builds", "Builds em português; confira região, patch e período."),
+        ("WildRiftFire", "https://www.wildriftfire.com/", "Guias de campeões e estratégias."),
+        ("RiftGG", "https://www.riftgg.app/en/champions", "Builds e guias da comunidade."),
+        ("Wild Rift Guides", "https://wildriftguides.gg/", "Guias publicados por jogadores.")
     ]
     fontes_html = "".join(
         '<a class="build-fonte-link" href="' + escape(url) +
         '" target="_blank" rel="noopener noreferrer">' + escape(nome) + ' ↗</a>'
         for nome, url, descricao in links
     )
-
-    cards = ""
-    for (campeao, rota_grupo), builds_grupo in grupos.items():
-        cards += '<section class="build-grupo"><h3>' + escape(campeao) + ' — ' + escape(rota_grupo) + '</h3>'
-        for posicao, registro in enumerate(builds_grupo, 1):
-            (nome, funcao, titulo, itens, runas, feiticos, ordem, observacao,
-             fonte_nome, fonte_url, patch, prioridade, atualizado) = registro
-            lista_itens = [x.strip() for x in itens.split("|") if x.strip()]
-            itens_html = "".join('<li>' + escape(item) + '</li>' for item in lista_itens)
-            cards += f"""
-            <article class="build-card">
-                <div class="build-card-topo"><b>RECOMENDAÇÃO {posicao}</b><span>{escape(patch or 'Patch não informado')}</span></div>
-                <h4>{escape(titulo)}</h4>
-                <p><b>Itens:</b></p><ul>{itens_html or '<li>Não informado</li>'}</ul>
-                <p><b>Runas:</b> {escape(runas or 'Não informado')}</p>
-                <p><b>Feitiços:</b> {escape(feiticos or 'Não informado')}</p>
-                <p><b>Ordem de habilidades:</b> {escape(ordem or 'Não informado')}</p>
-                <p>{escape(observacao or '')}</p>
-                <p class="build-nota">Referência: {escape(fonte_nome)} · Atualizado: {escape(atualizado)}</p>
-                <a class="build-fonte-link" href="{escape(fonte_url)}" target="_blank" rel="noopener noreferrer">CONFERIR FONTE ↗</a>
-            </article>
-            """
-        cards += '</section>'
-
     conteudo = f"""
     <div class="build-container">
         <h2>BUILDS WILD RIFT 😈</h2>
-        <p>Compare até três recomendações cadastradas para cada campeão e rota.</p>
+        <p>Ranking calculado com amostras encerradas nos últimos 20 dias. Mostramos até três builds por campeão e rota.</p>
         <form method="GET" action="/builds" class="build-filtros">
             <input name="campeao" value="{escape(campeao_solicitado)}" placeholder="Nome do campeão">
             <select name="rota">
@@ -2524,13 +2589,13 @@ def builds():
             </select>
             <button type="submit">FILTRAR BUILDS</button>
         </form>
-        {cards if cards else '<div class="build-aviso">Ainda não há três recomendações verificadas para esta seleção. Não inventamos configurações nem apresentamos estatísticas sem amostra.</div>'}
+        {cards if cards else '<div class="build-aviso">Ainda não há amostras válidas para formar o ranking. Cada build precisa de pelo menos 30 partidas, vitórias e datas reais dentro dos últimos 20 dias. Não inventamos dados.</div>'}
         <section class="build-fontes">
             <h3>FONTES PARA PESQUISA E CONFERÊNCIA</h3>
-            <p>As páginas originais são consultadas manualmente. Não fazemos raspagem automática nem republicamos conteúdo protegido.</p>
+            <p>As fontes são consultadas e registradas manualmente. Não fazemos raspagem automática nem republicamos conteúdo protegido. Dados de campeão sem detalhamento por build não entram neste ranking.</p>
             <div class="build-fontes-links">{fontes_html}</div>
         </section>
-        <p class="build-nota">As recomendações são curadas pelo League Of Desgraça. A posição indica prioridade editorial, não ranking oficial dos melhores jogadores.</p>
+        <p class="build-nota">Metodologia: janela móvel de 20 dias; mínimo de 30 partidas por configuração; ordenação por limite inferior de Wilson (95%), que reduz o efeito de amostras pequenas. A taxa de vitória e o volume de partidas também são exibidos. Não é ranking oficial da Riot.</p>
         <a class="botao" href="/campeoes">VER CAMPEÕES</a>
     </div>
     <style>
@@ -2571,9 +2636,30 @@ def desenvolvedor_builds():
         fonte_nome = request.form.get("fonte_nome", "").strip()[:80]
         fonte_url = request.form.get("fonte_url", "").strip()[:300]
         patch = request.form.get("patch", "").strip()[:30]
+        amostra_inicio = request.form.get("amostra_inicio", "").strip()
+        amostra_fim = request.form.get("amostra_fim", "").strip()
         try:
+            partidas = int(request.form.get("partidas", "0"))
+            vitorias_amostra = int(request.form.get("vitorias_amostra", "0"))
+            presenca = float(request.form.get("presenca", "0") or 0)
             prioridade = max(0, min(100, int(request.form.get("prioridade", "50"))))
-        except ValueError:
+            inicio_dt = datetime.strptime(amostra_inicio, "%Y-%m-%d").date()
+            fim_dt = datetime.strptime(amostra_fim, "%Y-%m-%d").date()
+            hoje = datetime.now().date()
+            amostra_valida = (
+                inicio_dt <= fim_dt and fim_dt <= hoje and
+                fim_dt >= hoje - timedelta(days=20)
+            )
+            numeros_validos = (
+                30 <= partidas <= 100000000 and
+                0 <= vitorias_amostra <= partidas and
+                0 <= presenca <= 100
+            )
+        except (TypeError, ValueError):
+            amostra_valida = False
+            numeros_validos = False
+            partidas = vitorias_amostra = 0
+            presenca = 0
             prioridade = 50
 
         rotas_validas = ["Barão", "Selva", "Meio", "Atirador", "Suporte"]
@@ -2582,37 +2668,44 @@ def desenvolvedor_builds():
             re.match(r"^https://([a-z0-9-]+\.)*" + re.escape(dominio) + r"(/|$)", fonte_url, re.IGNORECASE)
             for dominio in dominios_validos
         )
-        if not campeao or campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas or not titulo or not itens or not fonte_nome or not url_valida:
-            mensagem = "Confira os campos obrigatórios, o campeão, a rota e use um link HTTPS de uma das fontes listadas."
+        if (not campeao or campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas
+                or not titulo or not itens or not fonte_nome or not url_valida
+                or not amostra_valida or not numeros_validos):
+            mensagem = "Confira os campos. Informe datas reais dentro dos últimos 20 dias, pelo menos 30 partidas, vitórias válidas e uma fonte HTTPS permitida."
         else:
             banco = conectar()
             banco.execute("""
                 INSERT INTO builds_curadas
                 (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
-                 observacao, fonte_nome, fonte_url, patch, prioridade)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 observacao, fonte_nome, fonte_url, patch, prioridade,
+                 amostra_inicio, amostra_fim, partidas, vitorias_amostra, presenca)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (campeao, rota, titulo, itens, runas, feiticos, ordem, observacao,
-                  fonte_nome, fonte_url, patch, prioridade))
+                  fonte_nome, fonte_url, patch, prioridade, amostra_inicio, amostra_fim,
+                  partidas, vitorias_amostra, presenca))
             banco.commit()
             banco.close()
-            mensagem = "Build cadastrada. A página pública exibirá até três recomendações por campeão e rota."
+            mensagem = "Amostra registrada. A classificação pública será recalculada automaticamente."
 
     banco = conectar()
     registros = banco.execute("""
-        SELECT id, campeao, rota, titulo, fonte_nome, patch, ativo
-        FROM builds_curadas ORDER BY campeao COLLATE NOCASE, rota, prioridade DESC, id DESC
+        SELECT id, campeao, rota, titulo, fonte_nome, patch, ativo,
+               amostra_inicio, amostra_fim, partidas, vitorias_amostra, presenca
+        FROM builds_curadas ORDER BY campeao COLLATE NOCASE, rota, amostra_fim DESC, id DESC
     """).fetchall()
     banco.close()
     linhas = "".join(
         '<p><b>' + escape(str(c)) + ' — ' + escape(str(r)) + '</b>: ' +
         escape(str(t)) + ' (' + escape(str(fonte)) + ', ' + escape(str(patch or 'patch não informado')) +
-        ') — ' + ('ativa' if ativo else 'inativa') + '</p>'
-        for _id, c, r, t, fonte, patch, ativo in registros
+        ') · ' + escape(str(v or 0)) + '/' + escape(str(p or 0)) + ' vitórias/partidas · amostra ' +
+        escape(str(di or 'sem data')) + ' a ' + escape(str(df or 'sem data')) +
+        ' — ' + ('ativa' if ativo else 'inativa') + '</p>'
+        for _id, c, r, t, fonte, patch, ativo, di, df, p, v, pres in registros
     ) or "<p>Nenhuma build cadastrada ainda.</p>"
     conteudo = f"""
     <div class="card">
-        <h2>🛠️ CURADORIA DE BUILDS</h2>
-        <p>Cadastre configurações verificadas manualmente. A prioridade define a ordem editorial entre as três exibidas.</p>
+        <h2>🛠️ CURADORIA E AMOSTRAS DE BUILDS</h2>
+        <p>Registre uma configuração e os dados reais da amostra por build. A classificação usa os últimos 20 dias e exige pelo menos 30 partidas.</p>
         <p>{escape(mensagem)}</p>
         <form method="POST" action="/desenvolvedor/builds">
             <input name="campeao" required placeholder="Campeão (nome oficial)">
@@ -2628,11 +2721,21 @@ def desenvolvedor_builds():
             <textarea name="observacao" placeholder="Observações próprias"></textarea>
             <input name="fonte_nome" required placeholder="Nome da fonte consultada">
             <input name="fonte_url" required type="url" placeholder="Link HTTPS da fonte">
-            <input name="patch" placeholder="Patch (ex.: 7.3g)">
-            <input name="prioridade" type="number" min="0" max="100" value="50" placeholder="Prioridade editorial">
-            <button type="submit">CADASTRAR BUILD</button>
+            <input name="patch" placeholder="Patch (ex.: patch atual)">
+            <label>Início da amostra (AAAA-MM-DD)</label>
+            <input name="amostra_inicio" type="date" required>
+            <label>Fim da amostra (AAAA-MM-DD)</label>
+            <input name="amostra_fim" type="date" required>
+            <label>Total de partidas da build</label>
+            <input name="partidas" type="number" min="30" max="100000000" required>
+            <label>Vitórias nessa amostra</label>
+            <input name="vitorias_amostra" type="number" min="0" required>
+            <label>Presença/uso (%, se a fonte informar)</label>
+            <input name="presenca" type="number" min="0" max="100" step="0.1" value="0">
+            <input name="prioridade" type="number" min="0" max="100" value="50" placeholder="Prioridade editorial (não altera o ranking)">
+            <button type="submit">REGISTRAR AMOSTRA REAL</button>
         </form>
-        <h3>Builds cadastradas</h3>
+        <h3>Builds e amostras cadastradas</h3>
         {linhas}
         <a class="botao" href="/desenvolvedor">VOLTAR AO PAINEL</a>
         <a class="botao" href="/builds">VER PÁGINA PÚBLICA</a>
