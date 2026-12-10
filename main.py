@@ -1875,7 +1875,79 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         ]
 
     def url_icone_arquivo(nome):
-        return "https://wiki.leagueoflegends.com/en-us/Special:Redirect/file/" + quote(nome)
+        arquivo = str(nome or "")
+        # Runas: usar os arquivos WebP do catálogo visual do Wild Rift Core.
+        # O redirect antigo da Wiki falhava em vários navegadores móveis.
+        if "rune" in arquivo.casefold():
+            nome_runa = re.sub(r"\\s*\\(Wild Rift\\)\\s*rune\\.png$", "", arquivo, flags=re.I).strip()
+            aliases = {
+                "Conqueror": "Conqueror",
+                "Demolish": "Demolish",
+                "Bone Plating": "Bone Plating",
+                "Overgrowth": "Overgrowth",
+                "Sudden Impact": "Sudden Impact",
+                "Triumph": "Triumph",
+                "Brutal": "Brutal",
+                "Weakness": "Weakness",
+                "Second Wind": "Second Wind",
+                "Perseverance": "Perseverance",
+                "Aery": "Aery",
+                "Electrocute": "Electrocute",
+                "Phase Rush": "Phase Rush",
+                "Fleet Footwork": "Fleet Footwork",
+                "Grasp of the Undying": "Grasp of the Undying",
+                "Aftershock": "Aftershock",
+                "Lethal Tempo": "Lethal Tempo",
+                "First Strike": "First Strike",
+                "Font of Life": "Font of Life",
+                "Courage of the Colossus": "Courage of the Colossus",
+                "Nullifying Orb": "Nullifying Orb",
+                "Loyalty": "Loyalty",
+                "Revitalize": "Revitalize",
+                "Scorch": "Scorch",
+                "Shield Bash": "Shield Bash",
+                "Sweet Tooth": "Sweet Tooth",
+                "Transcendence": "Transcendence",
+                "Nimbus Cloak": "Nimbus Cloak",
+                "Manaflow Band": "Manaflow Band",
+                "Pathfinder": "Pathfinder",
+                "Ingenious Hunter": "Ingenious Hunter",
+                "Unshakeable": "Unshakeable",
+                "Coup de Grace": "Coup de Grace",
+                "Giant Slayer": "Giant Slayer",
+                "Cut Down": "Cut Down",
+                "Last Stand": "Last Stand",
+                "Battle Zeal": "Battle Zeal",
+                "Hubris": "Hubris",
+                "Eyeball Collector": "Eyeball Collector",
+                "Absolute Focus": "Absolute Focus",
+            }
+            canonico = aliases.get(nome_runa, nome_runa)
+            return "https://wildriftcore.com/assets/images/runes-local/" + quote(canonico) + ".webp"
+        # Feitiços de invocador: ícones estáveis de Data Dragon como fallback.
+        feitiços = {
+            "flash": "SummonerFlash",
+            "ignite": "SummonerDot",
+            "incendiar": "SummonerDot",
+            "ghost": "SummonerHaste",
+            "fantasma": "SummonerHaste",
+            "heal": "SummonerHeal",
+            "cura": "SummonerHeal",
+            "exhaust": "SummonerExhaust",
+            "exaustão": "SummonerExhaust",
+            "exaustao": "SummonerExhaust",
+            "barrier": "SummonerBarrier",
+            "barreira": "SummonerBarrier",
+            "cleanse": "SummonerBoost",
+            "purificar": "SummonerBoost",
+            "smite": "SummonerSmite",
+        }
+        nome_base = re.sub(r"\\s*\\(Wild Rift\\).*?$", "", arquivo, flags=re.I).strip().casefold()
+        nome_base = re.sub(r"\\.png$", "", nome_base, flags=re.I).strip()
+        spell = feitiços.get(nome_base)
+        if spell:
+            return "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/" + spell + ".png"
+        return "https://wiki.leagueoflegends.com/en-us/Special:Redirect/file/" + quote(arquivo)
 
     runas_wildrift = {
         "conquistador": "Conqueror (Wild Rift) rune.png",
@@ -1969,7 +2041,7 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                     str(escape(nome)) + '" loading="lazy" '
                     'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
                 )
-                fallback = '<span class="campeao-build-detalhe-fallback" style="display:none">' + str(escape(nome)) + '</span>'
+                fallback = '<span class="campeao-build-detalhe-fallback" style="display:none" aria-label="' + str(escape(nome)) + '">✦</span>'
             else:
                 # Para nomes desconhecidos, não inventar uma imagem nem ampliar
                 # o cartão com texto longo. O nome continua legível abaixo.
@@ -2039,7 +2111,7 @@ def renderizar_builds_externas(campeao):
             ' · Guia editorial; não representa taxa de vitória individual desta build. Feitiços comuns consultados separadamente no SeeMeta (Diamante+, servidor chinês, 8/12/2026).</p>'
             '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
             '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
-            '<a class="campeao-build-fonte" href="https://seemeta.com/en/wild-rift/champions/aatrox" target="_blank" rel="noopener noreferrer">VER DADOS DE FEITIÇOS NO SEEMETA ↗</a>'
+            '<a class="campeao-build-fonte" href="https://wildriftcore.com/en/champions/' + str(escape(slug_campeao(campeao))) + '/builds/" target="_blank" rel="noopener noreferrer">VER GUIA ATUALIZADO DO CAMPEÃO ↗</a>'
             '</article>'
         )
     return (
@@ -2100,20 +2172,24 @@ def renderizar_builds_recomendadas(campeao):
         externas = renderizar_builds_externas(campeao)
         if externas:
             return externas
-        return """
-        <section class="campeao-detalhe-secao campeao-builds">
-            <div class="campeao-builds-cabecalho">
-                <div><span class="campeao-builds-selo">GUIA DE MONTAGEM</span>
-                <h2>⚔️ BUILDS RECOMENDADAS</h2></div>
-            </div>
-            <div class="campeao-build-vazio">
-                <span class="campeao-build-vazio-icone">🧩</span>
-                <div><h3>Estamos preparando esta montagem</h3>
-                <p>Ainda não existe uma build verificada deste campeão com amostra válida nos últimos 20 dias. Quando uma configuração for cadastrada, os itens aparecerão aqui em sequência, com seus ícones, runas, feitiços e ordem de compra.</p></div>
-            </div>
-            <p class="campeao-nota">Para evitar recomendações inventadas, esta área só exibe configurações cadastradas com pelo menos 30 partidas e fonte identificada.</p>
-        </section>
-        """
+        url_guia = "https://wildriftcore.com/en/champions/" + quote(slug_campeao(campeao), safe="") + "/builds/"
+        return (
+            '<section class="campeao-detalhe-secao campeao-builds">'
+            '<div class="campeao-builds-cabecalho"><div>'
+            '<span class="campeao-builds-selo">GUIA DE MONTAGEM · FONTE ATUALIZADA</span>'
+            '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
+            '<p>Guias específicos deste campeão, com opções por rota, itens, runas e ordem de habilidades.</p>'
+            '</div></div>'
+            '<article class="campeao-build-card campeao-build-card-externo">'
+            '<div class="campeao-build-card-topo"><span>GUIA DO CAMPEÃO</span><span>WILD RIFT CORE</span></div>'
+            '<h3>Builds e configurações de ' + str(escape(campeao)) + '</h3>'
+            '<p class="campeao-build-legenda">Consulte as montagens atuais por rota e estilo de jogo, com a fonte original identificada.</p>'
+            '<p class="campeao-build-observacao">Não há uma amostra local validada suficiente para exibir uma taxa de vitória própria. Por isso, não inventamos estatísticas nem copiamos a configuração de outro campeão.</p>'
+            '<a class="campeao-build-fonte" href="' + str(escape(url_guia)) + '" target="_blank" rel="noopener noreferrer">ABRIR BUILDS ATUALIZADAS DE ' + str(escape(campeao)).upper() + ' ↗</a>'
+            '</article>'
+            '<p class="campeao-nota">Os dados e as imagens do guia externo são fornecidos pela fonte original e podem mudar conforme o patch.</p>'
+            '</section>'
+        )
 
     catalogo = {}
     for linha in CATALOGO_ITENS:
@@ -2415,9 +2491,10 @@ def perfil_campeao(nome):
     .campeao-build-detalhe-grupo {{ min-width:0; padding:10px; border:1px solid #523765; border-radius:10px; background:linear-gradient(145deg,#1c1029,#100b18); }}
     .campeao-build-detalhe-grupo>small {{ display:block; margin-bottom:8px; color:#d69cff; font-size:10px; font-weight:900; letter-spacing:1px; }}
     .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
-    .campeao-build-detalhe-item {{ box-sizing:border-box; flex:0 0 92px; width:92px; min-width:0; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; overflow-wrap:normal; word-break:normal; }}
-    .campeao-build-detalhe-imagem {{ width:44px; height:44px; object-fit:contain; border-radius:7px; }}
-    .campeao-build-detalhe-fallback {{ width:44px; height:44px; display:grid; place-items:center; overflow:hidden; color:#e8c8ff; font-size:12px; font-weight:900; text-align:center; }}
+    .campeao-build-detalhe-item {{ box-sizing:border-box; flex:0 0 104px; width:104px; min-width:104px; max-width:104px; min-height:126px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:7px; padding:9px 7px; border:1px solid #69417e; border-radius:10px; background:#100b18; text-align:center; overflow:hidden; }}
+    .campeao-build-detalhe-imagem {{ display:block; flex:0 0 56px; width:56px; height:56px; object-fit:contain; border-radius:8px; }}
+    .campeao-build-detalhe-fallback {{ box-sizing:border-box; flex:0 0 56px; width:56px; height:56px; display:grid; place-items:center; border:1px solid #8d55a8; border-radius:9px; background:radial-gradient(circle at 35% 25%,#54316b,#171020 75%); color:#f0caff; font-size:30px; font-weight:900; text-align:center; }}
+    .campeao-build-detalhe-item b {{ display:block; width:100%; min-width:0; color:#f4e9ff; font-size:11px; line-height:1.25; overflow-wrap:anywhere; word-break:normal; }}
     .campeao-build-detalhe-sem-imagem {{ border:1px dashed #69417e; border-radius:7px; color:#8e789d; }}
     .campeao-build-detalhe-indisponivel {{ display:inline-block; padding:7px 10px; border:1px dashed #69417e; border-radius:8px; color:#bba8ca; font-size:11px; }}
     .campeao-build-detalhe-icone {{ width:42px; height:42px; display:grid; place-items:center; border:1px solid #9e69c1; border-radius:9px; background:radial-gradient(circle at 35% 25%,#49305e,#171020 72%); font-size:23px; }}
