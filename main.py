@@ -2074,8 +2074,8 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                 imagem = (
                     '<img class="campeao-build-detalhe-imagem" src="' +
                     str(escape(url_icone_arquivo(arquivo))) + '" alt="' +
-                    str(escape(nome)) + '" loading="lazy" '
-                    'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                    str(escape(nome)) + '" loading="lazy" decoding="async" '
+                    'onerror="this.onerror=null;this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
                 )
                 fallback = '<span class="campeao-build-detalhe-fallback" style="display:none" aria-label="' + str(escape(nome)) + '">✦</span>'
             else:
