@@ -200,6 +200,60 @@ def criar_banco():
         CREATE INDEX IF NOT EXISTS idx_builds_curadas_busca
         ON builds_curadas(campeao, rota, ativo, prioridade DESC)
     """)
+    # BUILDS EDITORIAIS EXTERNAS: dados separados das amostras estatísticas.
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS builds_externas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campeao TEXT NOT NULL,
+            rota TEXT NOT NULL,
+            titulo TEXT NOT NULL,
+            itens TEXT NOT NULL,
+            runas TEXT DEFAULT '',
+            feiticos TEXT DEFAULT '',
+            ordem_habilidades TEXT DEFAULT '',
+            observacao TEXT DEFAULT '',
+            fonte_nome TEXT NOT NULL,
+            fonte_url TEXT NOT NULL,
+            patch TEXT DEFAULT '',
+            data_fonte TEXT NOT NULL,
+            atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            UNIQUE(campeao, rota, titulo, fonte_url)
+        )
+    """)
+    builds_aatrox = [
+        ("Aatrox", "Barão", "Padrão — sustain e duelos",
+         "Eclipse|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
+         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
+         "Flash|Incendiar", "Q > E > W",
+         "Montagem editorial para lutas prolongadas e duelos. A fonte indica a situação de uso: enfrentar dois ou mais duelistas.",
+         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
+        ("Aatrox", "Barão", "Contra tanques — penetração e shred",
+         "Céu Dividido|Cutelo Negro|Ruptor Divino|Dança da Morte|Eclipse|Botas Galvanizadas de Aço",
+         "Runas situacionais: mantenha a página recomendada do campeão e adapte contra a composição adversária.",
+         "Flash|Incendiar", "Q > E > W",
+         "Montagem editorial anti-resistência para partidas contra dois ou mais tanques. A fonte não publica uma taxa de vitória específica desta configuração.",
+         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
+        ("Aatrox", "Barão", "Sustain — briga prolongada",
+         "Céu Dividido|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
+         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
+         "Flash|Incendiar", "Q > E > W",
+         "Variação de sustain indicada pela fonte para lutas prolongadas. Os feitiços comuns são apresentados separadamente como referência estatística.",
+         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07")
+    ]
+    for build in builds_aatrox:
+        banco.execute("""
+            INSERT INTO builds_externas
+            (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
+             observacao, fonte_nome, fonte_url, patch, data_fonte)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(campeao, rota, titulo, fonte_url) DO UPDATE SET
+                itens=excluded.itens, runas=excluded.runas,
+                feiticos=excluded.feiticos,
+                ordem_habilidades=excluded.ordem_habilidades,
+                observacao=excluded.observacao, patch=excluded.patch,
+                data_fonte=excluded.data_fonte,
+                atualizado_em=datetime('now', 'localtime')
+        """, build)
 
     # VERIFICAR COLUNAS DOS JOGADORES
     colunas = {
@@ -448,7 +502,7 @@ def inicio():
     """
     conteudo = f"""
     <section class="home-hero">
-        <div class="hero-mascote"><img src="/static/logo-poro.svg" alt="Poro mascote do League Of Desgraça"></div>
+        <div class="hero-mascote"><img src="/static/poro-league-desgraca.webp" alt="Poro mascote do League Of Desgraça"></div>
         <div class="hero-copy">
             <span class="hero-coroa">♛</span><span class="hero-overline">LEAGUE OF</span>
             <h1>DESGRAÇA</h1><h2>{saudacao}</h2>
@@ -986,7 +1040,7 @@ def pagina(titulo, conteudo):
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="theme-color" content="#10051d">
         <title>{{ titulo }} - LEAGUE OF DESGRACA</title>
-        <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo-poro.svg') }}">
+        <link rel="icon" type="image/webp" href="{{ url_for('static', filename='poro-league-desgraca.webp') }}">
         <style>
             :root {
                 color-scheme: dark;
@@ -1256,7 +1310,7 @@ def pagina(titulo, conteudo):
             /* PORO — mascote e assistente flutuante */
             .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:76px;height:76px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #d98aff;background:radial-gradient(circle at 34% 22%,#fff 0,#f7eaff 48%,#6c2ba5 100%);box-shadow:0 9px 30px #0009,0 0 0 5px #c76bff25,0 0 28px #a52cff99;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite;transition:transform .2s,box-shadow .2s}
             .poro-botao:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 12px 34px #000a,0 0 0 7px #d98aff40,0 0 34px #b84cffcc}
-            .poro-avatar-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #416b8060)}
+            .poro-avatar-svg{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%;overflow:hidden;filter:drop-shadow(0 2px 2px #416b8060)}
             .poro-botao .poro-avatar-svg{width:68px;height:68px}.poro-ponto{position:absolute;right:1px;top:1px;width:13px;height:13px;border:2px solid #081020;border-radius:50%;background:#55e69b}
             @keyframes poro-flutuar{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
             .poro-painel{position:fixed;right:22px;bottom:112px;z-index:1001;width:min(380px,calc(100vw - 28px));height:min(560px,calc(100dvh - 140px));display:none;flex-direction:column;overflow:hidden;color:#f5f8ff;background:linear-gradient(155deg,#21143c,#090f20 78%);border:1px solid #c77bffad;border-radius:20px;box-shadow:0 18px 55px #000a,0 0 30px #a52cff33}
@@ -1284,7 +1338,7 @@ def pagina(titulo, conteudo):
             .brand strong{font-size:clamp(22px,2.5vw,34px);color:#d839ff;text-shadow:0 0 15px #b22cff66}
             .top-nav{display:flex;align-items:center;justify-content:center;gap:clamp(4px,.7vw,12px);flex:1;min-width:0;padding:0;background:transparent;border:0}
             .top-nav a{display:flex;align-items:center;gap:7px;padding:12px 8px;color:#f8efff;text-decoration:none;font-size:clamp(12px,1.15vw,16px);font-weight:800;white-space:nowrap;border:0;border-radius:0;background:transparent;letter-spacing:0}
-            .top-nav a:hover,.top-nav a:first-child{color:#f08aff;background:transparent;box-shadow:inset 0 -3px #d83bff;transform:none}
+            .top-nav a:hover,.top-nav a.ativo{color:#f08aff;background:transparent;box-shadow:inset 0 -3px #d83bff;transform:none}
             .header-search{display:flex;align-items:center;gap:7px;flex:0 1 260px;min-width:145px;margin:0;padding:5px 10px;border:1px solid #76608b;border-radius:24px;background:#120c1c}
             .header-search span{font-size:22px;color:#fff}
             .header-search input{min-width:0;margin:0;padding:6px 0;border:0;background:transparent;box-shadow:none;font-size:12px}
@@ -1334,9 +1388,9 @@ def pagina(titulo, conteudo):
     <body>
         <header class="site-header">
             <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
-            <a class="brand" href="/"><img src="/static/logo-poro.svg" alt=""><span><b>LEAGUE OF</b><strong>DESGRAÇA</strong></span></a>
+            <a class="brand" href="/"><img src="/static/poro-league-desgraca.webp" alt=""><span><b>LEAGUE OF</b><strong>DESGRAÇA</strong></span></a>
             <nav class="top-nav" aria-label="Navegação principal">
-                <a href="/">⌂ <span>Início</span></a><a href="/campeoes">♜ <span>Campeões</span></a><a href="/builds">⚔ <span>Builds</span></a><a href="/itens">▱ <span>Itens</span></a><a href="/jogadores">🏆 <span>Jogadores</span></a><a href="/meta">▥ <span>Meta</span></a>
+                <a href="/" class="{{ 'ativo' if request.path == '/' else '' }}">⌂ <span>Início</span></a><a href="/campeoes" class="{{ 'ativo' if request.path == '/campeoes' or request.path.startswith('/campeao/') else '' }}">♜ <span>Campeões</span></a><a href="/builds" class="{{ 'ativo' if request.path == '/builds' else '' }}">⚔ <span>Builds</span></a><a href="/itens" class="{{ 'ativo' if request.path == '/itens' else '' }}">▱ <span>Itens</span></a><a href="/jogadores" class="{{ 'ativo' if request.path == '/jogadores' else '' }}">🏆 <span>Jogadores</span></a><a href="/meta" class="{{ 'ativo' if request.path == '/meta' else '' }}">▥ <span>Meta</span></a>
             </nav>
             <form class="header-search" action="/buscar" method="get" role="search"><span>⌕</span><input type="search" name="q" placeholder="Buscar campeão, build, item..." aria-label="Buscar no site"><button type="submit">↗</button></form>
             <a class="header-account" href="{{ '/perfil' if logado else '/login' }}" aria-label="{{ 'Meu perfil' if logado else 'Entrar' }}">♙</a>
@@ -1375,58 +1429,10 @@ def pagina(titulo, conteudo):
         </nav>
         <main>{{ conteudo|safe }}</main>
         <button class="poro-botao" id="poroAbrir" type="button" aria-label="Conversar com o PORO" aria-expanded="false">
-            <svg class="poro-avatar-svg" viewBox="0 0 120 120" role="img" aria-label="Mascote PORO">
-                <circle cx="60" cy="60" r="57" fill="#24103f" stroke="#b84cff" stroke-width="3"/>
-                <circle cx="60" cy="60" r="51" fill="none" stroke="#6edcff" stroke-width="1.5" opacity=".8"/>
-                <path d="M30 39 C17 29 17 13 25 11 C34 9 42 23 46 31 Q60 25 74 31 C80 22 91 10 99 15 C106 21 100 35 90 43 Q104 57 99 78 C95 99 78 109 59 108 C38 108 21 97 17 78 C13 60 19 47 30 39Z" fill="#fff" stroke="#d9eaff" stroke-width="2.5"/>
-                <path d="M29 38 C20 28 18 17 24 14 C31 11 39 25 43 34 Q34 31 29 38Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M77 34 C83 24 94 14 99 19 C103 24 94 36 88 42 Q84 35 77 34Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M25 45 Q15 39 13 51 Q12 62 23 66 M95 45 Q106 39 108 51 Q109 62 98 66" fill="none" stroke="#f4fbff" stroke-width="7" stroke-linecap="round"/>
-                <path d="M32 38 Q38 29 45 34 M75 34 Q84 28 90 38" fill="none" stroke="#eaf7ff" stroke-width="4" stroke-linecap="round"/>
-                <ellipse cx="43" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="77" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="45" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="75" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="46" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <ellipse cx="74" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <circle cx="48" cy="56" r="2.8" fill="#fff"/>
-                <circle cx="77" cy="56" r="2.8" fill="#fff"/>
-                <ellipse cx="29" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <ellipse cx="91" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <path d="M51 76 Q60 68 69 76 Q66 84 60 84 Q54 84 51 76Z" fill="#6b3445"/>
-                <path d="M54 82 Q60 83 67 81 Q75 89 68 99 Q60 106 53 97 Q48 90 54 82Z" fill="#ff668f" stroke="#dc4775" stroke-width="1.5"/>
-                <path d="M57 86 Q62 88 68 85" fill="none" stroke="#ffc1d3" stroke-width="2" stroke-linecap="round"/>
-                <path d="M36 98 Q60 108 84 98" fill="none" stroke="#e7f5ff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M20 83 l-5 3 M100 83 l5 3 M35 27 l-3 -5 M85 26 l4 -5" stroke="#bdeaff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M60 7 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1Z" fill="#ffd66e" stroke="#fff0b2" stroke-width="1"/>
-            </svg><span class="poro-ponto"></span>
+            <img class="poro-avatar-svg" src="/static/poro-league-desgraca.webp" alt="Poro oficial do League Of Desgraça"><span class="poro-ponto"></span>
         </button>
         <section class="poro-painel" id="poroPainel" aria-label="Assistente PORO" aria-hidden="true">
-            <div class="poro-topo"><span class="poro-mini"><svg class="poro-avatar-svg" viewBox="0 0 120 120" role="img" aria-label="Mascote PORO">
-                <circle cx="60" cy="60" r="57" fill="#24103f" stroke="#b84cff" stroke-width="3"/>
-                <circle cx="60" cy="60" r="51" fill="none" stroke="#6edcff" stroke-width="1.5" opacity=".8"/>
-                <path d="M30 39 C17 29 17 13 25 11 C34 9 42 23 46 31 Q60 25 74 31 C80 22 91 10 99 15 C106 21 100 35 90 43 Q104 57 99 78 C95 99 78 109 59 108 C38 108 21 97 17 78 C13 60 19 47 30 39Z" fill="#fff" stroke="#d9eaff" stroke-width="2.5"/>
-                <path d="M29 38 C20 28 18 17 24 14 C31 11 39 25 43 34 Q34 31 29 38Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M77 34 C83 24 94 14 99 19 C103 24 94 36 88 42 Q84 35 77 34Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M25 45 Q15 39 13 51 Q12 62 23 66 M95 45 Q106 39 108 51 Q109 62 98 66" fill="none" stroke="#f4fbff" stroke-width="7" stroke-linecap="round"/>
-                <path d="M32 38 Q38 29 45 34 M75 34 Q84 28 90 38" fill="none" stroke="#eaf7ff" stroke-width="4" stroke-linecap="round"/>
-                <ellipse cx="43" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="77" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="45" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="75" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="46" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <ellipse cx="74" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <circle cx="48" cy="56" r="2.8" fill="#fff"/>
-                <circle cx="77" cy="56" r="2.8" fill="#fff"/>
-                <ellipse cx="29" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <ellipse cx="91" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <path d="M51 76 Q60 68 69 76 Q66 84 60 84 Q54 84 51 76Z" fill="#6b3445"/>
-                <path d="M54 82 Q60 83 67 81 Q75 89 68 99 Q60 106 53 97 Q48 90 54 82Z" fill="#ff668f" stroke="#dc4775" stroke-width="1.5"/>
-                <path d="M57 86 Q62 88 68 85" fill="none" stroke="#ffc1d3" stroke-width="2" stroke-linecap="round"/>
-                <path d="M36 98 Q60 108 84 98" fill="none" stroke="#e7f5ff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M20 83 l-5 3 M100 83 l5 3 M35 27 l-3 -5 M85 26 l4 -5" stroke="#bdeaff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M60 7 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1Z" fill="#ffd66e" stroke="#fff0b2" stroke-width="1"/>
-            </svg></span>
+            <div class="poro-topo"><span class="poro-mini"><img class="poro-avatar-svg" src="/static/poro-league-desgraca.webp" alt="Poro oficial do League Of Desgraça"></span>
                 <div class="poro-titulo"><strong>PORO</strong><small>Seu companheiro no Rift</small></div><button class="poro-fechar" id="poroFechar" type="button" aria-label="Fechar PORO">✕</button>
             </div>
             <div class="poro-mensagens" id="poroMensagens" aria-live="polite"><div class="poro-msg bot">Oiii! 🐾 Eu sou o PORO. Posso ajudar com campeões, itens, runas e estratégias de Wild Rift!</div></div>
@@ -1843,6 +1849,337 @@ def carregar_estatisticas_campeoes():
     return dados
 
 
+def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
+    """Renderiza ícones reais de Wild Rift para runas, feitiços e habilidades."""
+    def tokens(valor):
+        # Algumas fontes gravam uma observação editorial no campo de runas.
+        # Não transformar frases inteiras em "ícones" gigantes.
+        partes = [
+            parte.strip(" \\t\\r\\n•-–—")
+            for parte in re.split(r"[|,;\\n]+", str(valor or ""))
+        ]
+        ignorar = ("situacional", "mantenha a página", "adapte contra",
+                   "composição adversária", "recomendad", "não informado")
+        return [
+            parte for parte in partes
+            if parte and len(parte) <= 42
+            and not any(palavra in parte.casefold() for palavra in ignorar)
+        ]
+
+    def url_icone_arquivo(nome):
+        return "https://wiki.leagueoflegends.com/en-us/Special:Redirect/file/" + quote(nome)
+
+    runas_wildrift = {
+        "conquistador": "Conqueror (Wild Rift) rune.png",
+        "demolir": "Demolish (Wild Rift) rune.png",
+        "osso revestido": "Bone Plating (Wild Rift) rune.png",
+        "crescimento excessivo": "Overgrowth (Wild Rift) rune.png",
+        "impacto repentino": "Sudden Impact (Wild Rift) rune.png",
+        "triunfo": "Triumph (Wild Rift) rune.png",
+        "brutal": "Brutal (Wild Rift) rune.png",
+        "fraqueza": "Weakness (Wild Rift) rune.png",
+        "segunda chance": "Second Wind (Wild Rift) rune.png",
+        "ventos revigorantes": "Second Wind (Wild Rift) rune.png",
+        "perseverança": "Perseverance (Wild Rift) rune.png",
+        "aery": "Aery (Wild Rift) rune.png",
+        "eletrocutar": "Electrocute (Wild Rift) rune.png",
+        "ímpeto gradual": "Phase Rush (Wild Rift) rune.png",
+        "agilidade nos pés": "Fleet Footwork (Wild Rift) rune.png",
+        "aperto dos mortos-vivos": "Grasp of the Undying (Wild Rift) rune.png",
+        "pós-choque": "Aftershock (Wild Rift) rune.png",
+        "ritmo fatal": "Lethal Tempo (Wild Rift) rune.png",
+        "primeiro ataque": "First Strike (Wild Rift) rune.png",
+        "fonte da vida": "Font of Life (Wild Rift) rune.png",
+        "coragem do colosso": "Courage of the Colossus (Wild Rift) rune.png",
+        "orbe anulador": "Nullifying Orb (Wild Rift) rune.png",
+        "ventos revigorantes": "Second Wind (Wild Rift) rune.png",
+        "lealdade": "Loyalty (Wild Rift) rune.png",
+        "revitalizar": "Revitalize (Wild Rift) rune.png",
+        "chamuscar": "Scorch (Wild Rift) rune.png",
+        "golpe de escudo": "Shield Bash (Wild Rift) rune.png",
+        "guloseima": "Sweet Tooth (Wild Rift) rune.png",
+        "transcendência": "Transcendence (Wild Rift) rune.png",
+        "manto de nimbus": "Nimbus Cloak (Wild Rift) rune.png",
+        "faixa de fluxo de mana": "Manaflow Band (Wild Rift) rune.png",
+        "cria-trilhas": "Pathfinder (Wild Rift) rune.png",
+        "caça ardilosa": "Ingenious Hunter (Wild Rift) rune.png",
+    }
+    feiticos_wildrift = {
+        "flash": "Flash (Wild Rift).png",
+        "incendiar": "Ignite (Wild Rift).png",
+        "ignite": "Ignite (Wild Rift).png",
+        "fantasma": "Ghost (Wild Rift).png",
+        "ghost": "Ghost (Wild Rift).png",
+        "cura": "Heal (Wild Rift).png",
+        "heal": "Heal (Wild Rift).png",
+        "exaustão": "Exhaust (Wild Rift).png",
+        "exaustao": "Exhaust (Wild Rift).png",
+        "barreira": "Barrier (Wild Rift).png",
+        "purificar": "Cleanse (Wild Rift).png",
+        "smite": "Smite (Wild Rift).png",
+    }
+    habilidades_wildrift = {
+        "aatrox": {
+            "Q": "Aatrox The Darkin Blade WR.png",
+            "W": "Aatrox Infernal Chains WR.png",
+            "E": "Aatrox Umbral Dash WR.png",
+            "R": "Aatrox World Ender WR.png",
+        }
+    }
+    campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
+    habilidades = habilidades_wildrift.get(campeao_chave, {})
+    secoes = []
+    for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
+        partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
+        # Se a fonte não entregou runas/feitiços válidos, mostrar um aviso
+        # compacto em vez de criar um cartão com a frase inteira.
+        if not partes:
+            if tipo == "habilidade":
+                partes = []
+            else:
+                secoes.append(
+                    '<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                    '</small><div class="campeao-build-detalhe-lista">'
+                    '<span class="campeao-build-detalhe-indisponivel">Dados não identificados na fonte</span>'
+                    '</div></div>'
+                )
+                continue
+        blocos = ""
+        for nome in partes:
+            nome_chave = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().casefold()
+            arquivo = None
+            if tipo == "runa":
+                arquivo = runas_wildrift.get(nome_chave)
+            elif tipo == "feitico":
+                arquivo = feiticos_wildrift.get(nome_chave)
+            elif tipo == "habilidade":
+                arquivo = habilidades.get(nome.upper())
+            if arquivo:
+                imagem = (
+                    '<img class="campeao-build-detalhe-imagem" src="' +
+                    str(escape(url_icone_arquivo(arquivo))) + '" alt="' +
+                    str(escape(nome)) + '" loading="lazy" '
+                    'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                )
+                fallback = '<span class="campeao-build-detalhe-fallback" style="display:none">' + str(escape(nome)) + '</span>'
+            else:
+                # Para nomes desconhecidos, não inventar uma imagem nem ampliar
+                # o cartão com texto longo. O nome continua legível abaixo.
+                imagem = ""
+                fallback = '<span class="campeao-build-detalhe-fallback campeao-build-detalhe-sem-imagem">—</span>'
+            blocos += (
+                '<div class="campeao-build-detalhe-item">' + imagem + fallback +
+                '<b>' + str(escape(nome)) + '</b></div>'
+            )
+        secoes.append('<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                      '</small><div class="campeao-build-detalhe-lista">' + blocos + '</div></div>')
+    return '<div class="campeao-build-detalhes-visuais">' + ''.join(secoes) + '</div>'
+
+
+def renderizar_builds_externas(campeao):
+    """Exibe guias editoriais externos sem inventar estatísticas por build."""
+    banco = conectar()
+    try:
+        registros = banco.execute("""
+            SELECT rota, titulo, itens, runas, feiticos, ordem_habilidades,
+                   observacao, fonte_nome, fonte_url, patch, data_fonte
+            FROM builds_externas
+            WHERE campeao = ?
+            ORDER BY data_fonte DESC, titulo COLLATE NOCASE
+        """, (campeao,)).fetchall()
+    finally:
+        banco.close()
+    if not registros:
+        return ""
+
+    cards = ""
+    for posicao, registro in enumerate(registros[:3], 1):
+        (rota, titulo, itens, runas, feiticos, ordem, observacao,
+         fonte_nome, fonte_url, patch, data_fonte) = registro
+        blocos_itens = ""
+        nomes_itens = [x.strip() for x in itens.split("|") if x.strip()]
+        for indice, nome_item in enumerate(nomes_itens[:6], 1):
+            icone = ITEM_ICONES.get(nome_item)
+            url_icone = (
+                icone if isinstance(icone, str) and icone.startswith("https://")
+                else ("https://assets.riftgg.app/items/" + icone + ".webp" if icone else "")
+            )
+            imagem = (
+                '<img src="' + str(escape(url_icone)) + '" alt="' +
+                str(escape(nome_item)) + '" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                if url_icone else ""
+            )
+            blocos_itens += (
+                '<div class="campeao-build-item"><span class="campeao-build-item-numero">' +
+                str(indice) + '</span><div class="campeao-build-item-imagem">' + imagem +
+                '<span class="campeao-build-item-fallback" style="display:' +
+                ('none' if url_icone else 'grid') + '">⚔️</span></div><b>' +
+                str(escape(nome_item)) + '</b></div>'
+            )
+        cards += (
+            '<article class="campeao-build-card">'
+            '<div class="campeao-build-card-topo"><span>BUILD #' + str(posicao) +
+            ' · ' + str(escape(rota)) + '</span><span>PATCH ' +
+            str(escape(patch or "não informado")) + '</span></div>'
+            '<h3>' + str(escape(titulo)) + '</h3>'
+            '<p class="campeao-build-legenda">Itens na sequência sugerida · 5 itens + botas</p>'
+            '<div class="campeao-build-itens">' + blocos_itens + '</div>' +
+            renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
+            '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
+            '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
+            ' · Dados da fonte: ' + str(escape(data_fonte)) +
+            ' · Guia editorial; não representa taxa de vitória individual desta build. Feitiços comuns consultados separadamente no SeeMeta (Diamante+, servidor chinês, 8/12/2026).</p>'
+            '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+            '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
+            '<a class="campeao-build-fonte" href="https://seemeta.com/en/wild-rift/champions/aatrox" target="_blank" rel="noopener noreferrer">VER DADOS DE FEITIÇOS NO SEEMETA ↗</a>'
+            '</article>'
+        )
+    return (
+        '<section class="campeao-detalhe-secao campeao-builds">'
+        '<div class="campeao-builds-cabecalho"><div>'
+        '<span class="campeao-builds-selo">GUIAS EXTERNOS VERIFICADOS</span>'
+        '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
+        '<p>Montagens ilustrativas com itens, runas, feitiços e habilidades.</p>'
+        '</div></div>' + cards +
+        '<p class="campeao-nota">As montagens editoriais são identificadas separadamente das estatísticas de partidas. A recomendação deve ser adaptada à composição inimiga e à versão do jogo.</p>'
+        '</section>'
+    )
+
+
+def renderizar_builds_recomendadas(campeao):
+    """Monta cards visuais com builds reais cadastradas e amostras válidas."""
+    banco = conectar()
+    try:
+        registros = banco.execute("""
+            SELECT rota, titulo, itens, runas, feiticos, ordem_habilidades,
+                   observacao, fonte_nome, fonte_url, patch, amostra_inicio,
+                   amostra_fim, partidas, vitorias_amostra, presenca
+            FROM builds_curadas
+            WHERE ativo = 1
+              AND campeao = ?
+              AND amostra_inicio <> ''
+              AND amostra_fim >= date('now', '-20 days', 'localtime')
+              AND amostra_fim <= date('now', 'localtime')
+              AND partidas >= 30
+              AND vitorias_amostra BETWEEN 0 AND partidas
+            ORDER BY amostra_fim DESC
+        """, (campeao,)).fetchall()
+    finally:
+        banco.close()
+
+    unicas = {}
+    for registro in registros:
+        chave = (
+            registro[0].casefold(), registro[1].strip().casefold(),
+            registro[2].strip().casefold(), registro[3].strip().casefold()
+        )
+        if chave not in unicas or registro[11] > unicas[chave][11]:
+            unicas[chave] = registro
+
+    classificadas = []
+    for registro in unicas.values():
+        partidas = int(registro[12] or 0)
+        vitorias = int(registro[13] or 0)
+        if partidas < 30 or vitorias > partidas:
+            continue
+        classificadas.append((
+            pontuacao_confiavel_build(vitorias, partidas),
+            partidas, (vitorias / partidas) * 100, registro
+        ))
+    classificadas.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+    if not classificadas:
+        externas = renderizar_builds_externas(campeao)
+        if externas:
+            return externas
+        return """
+        <section class="campeao-detalhe-secao campeao-builds">
+            <div class="campeao-builds-cabecalho">
+                <div><span class="campeao-builds-selo">GUIA DE MONTAGEM</span>
+                <h2>⚔️ BUILDS RECOMENDADAS</h2></div>
+            </div>
+            <div class="campeao-build-vazio">
+                <span class="campeao-build-vazio-icone">🧩</span>
+                <div><h3>Estamos preparando esta montagem</h3>
+                <p>Ainda não existe uma build verificada deste campeão com amostra válida nos últimos 20 dias. Quando uma configuração for cadastrada, os itens aparecerão aqui em sequência, com seus ícones, runas, feitiços e ordem de compra.</p></div>
+            </div>
+            <p class="campeao-nota">Para evitar recomendações inventadas, esta área só exibe configurações cadastradas com pelo menos 30 partidas e fonte identificada.</p>
+        </section>
+        """
+
+    catalogo = {}
+    for linha in CATALOGO_ITENS:
+        partes = linha.split("|")
+        if len(partes) == 3:
+            catalogo[partes[0].strip().casefold()] = partes[2].strip()
+
+    cards = ""
+    for posicao, (_, partidas, taxa, registro) in enumerate(classificadas[:3], 1):
+        (rota, titulo, itens, runas, feiticos, ordem, observacao,
+         fonte_nome, fonte_url, patch, inicio, fim, total_partidas,
+         total_vitorias, presenca) = registro
+        nomes_itens = [parte.strip() for parte in itens.split("|") if parte.strip()]
+        visuais_itens = ""
+        for indice, nome_item in enumerate(nomes_itens[:6], 1):
+            id_icone = ITEM_ICONES.get(nome_item)
+            url_icone = (
+                id_icone if isinstance(id_icone, str) and id_icone.startswith("https://")
+                else ("https://assets.riftgg.app/items/" + id_icone + ".webp" if id_icone else "")
+            )
+            categoria_item = catalogo.get(nome_item.casefold(), "")
+            fallback = "👢" if categoria_item == "Botas" else (
+                "🛡️" if categoria_item == "Defesa" else (
+                    "🔮" if categoria_item == "Magia" else "⚔️"
+                )
+            )
+            imagem = (
+                '<img src="' + str(escape(url_icone)) + '" alt="" loading="lazy" '
+                'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                if url_icone else ""
+            )
+            visuais_itens += (
+                '<div class="campeao-build-item">'
+                '<span class="campeao-build-item-numero">' + str(indice) + '</span>'
+                '<div class="campeao-build-item-imagem">' + imagem +
+                '<span class="campeao-build-item-fallback" style="display:' +
+                ('none' if url_icone else 'grid') + '">' + fallback + '</span></div>'
+                '<b>' + str(escape(nome_item)) + '</b></div>'
+            )
+
+        percentual = f"{taxa:.1f}%"
+        cards += (
+            '<article class="campeao-build-card">'
+            '<div class="campeao-build-card-topo"><span>BUILD #' + str(posicao) +
+            ' · ' + str(escape(rota)) + '</span><span>' + str(escape(patch or "Patch não informado")) + '</span></div>'
+            '<h3>' + str(escape(titulo)) + '</h3>'
+            '<p class="campeao-build-legenda">Ordem sugerida de compra dentro da partida</p>'
+            '<div class="campeao-build-itens">' + visuais_itens + '</div>' +
+            renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
+            '<div class="campeao-build-estatisticas"><span><b>' + percentual +
+            '</b><small>taxa de vitória</small></span><span><b>' + str(partidas) +
+            '</b><small>partidas analisadas</small></span><span><b>' +
+            str(escape(inicio)) + ' — ' + str(escape(fim)) +
+            '</b><small>período da amostra</small></span></div>'
+            + ('<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>' if observacao else '')
+            + '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
+            ' · ' + str(int(total_vitorias)) + '/' + str(partidas) + ' vitórias</p>'
+            + '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+            '" target="_blank" rel="noopener noreferrer">CONFERIR FONTE ↗</a>'
+            + '</article>'
+        )
+
+    return (
+        '<section class="campeao-detalhe-secao campeao-builds">'
+        '<div class="campeao-builds-cabecalho"><div>'
+        '<span class="campeao-builds-selo">GUIA DE MONTAGEM</span>'
+        '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
+        '<p>Veja os itens na sequência de compra e prepare sua configuração para a partida.</p>'
+        '</div></div>' + cards +
+        '<p class="campeao-nota">As recomendações usam amostras registradas nos últimos 20 dias, com pelo menos 30 partidas por configuração. A ordem visual segue a sequência cadastrada; confirme situações e efeitos no cliente do jogo.</p>'
+        '</section>'
+    )
+
+
 @app.route("/campeao/<nome>")
 def perfil_campeao(nome):
     nome = nome.strip()
@@ -2018,14 +2355,7 @@ def perfil_campeao(nome):
             </div>
         </section>
 
-        <section class="campeao-detalhe-secao">
-            <h2>⚔️ BUILDS RECOMENDADAS</h2>
-            <p>Consulte a configuração atual de itens, runas, feitiços e ordem de habilidades deste campeão.</p>
-            <a class="campeao-build-link" href="/builds?campeao={quote(nome)}">
-                VER RECOMENDAÇÕES DENTRO DO SITE
-            </a>
-            <p class="campeao-nota">As recomendações disponíveis são exibidas nesta página do League Of Desgraça. Quando ainda não houver uma build cadastrada para o campeão, isso será informado sem redirecionamento externo.</p>
-        </section>
+        {renderizar_builds_recomendadas(nome)}
 
         {bloco_skills}
 
@@ -2058,7 +2388,56 @@ def perfil_campeao(nome):
     .campeao-detalhe-secao {{ margin:18px 0; padding:18px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }}
     .campeao-brasil {{ border-color:#245b36; }}
     .campeao-detalhe-secao h2 {{ margin-top:0; }}
-    .campeao-build-link {{ display:inline-block; padding:12px 16px; margin:8px 0; background:#050505; color:#fff; border:2px solid #000; border-radius:8px; text-decoration:none; font-weight:bold; }}
+    .campeao-builds {{ overflow:hidden; }}
+    .campeao-builds-cabecalho {{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }}
+    .campeao-builds-cabecalho h2 {{ margin:5px 0; }}
+    .campeao-builds-selo {{ color:#e6a6ff; font-size:11px; font-weight:900; letter-spacing:1.4px; }}
+    .campeao-build-card {{ margin:14px 0; padding:15px; border:1px solid #8750a8; border-radius:13px; background:linear-gradient(145deg,rgba(48,20,68,.96),rgba(15,10,25,.98)); box-shadow:0 8px 22px #0005; }}
+    .campeao-build-card-topo {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#e7baff; font-size:11px; font-weight:900; letter-spacing:.5px; }}
+    .campeao-build-card h3 {{ margin:9px 0 3px; color:#fff; font-size:20px; }}
+    .campeao-build-legenda {{ margin:0 0 13px; color:#cbb8dc; font-size:12px; }}
+    .campeao-build-itens {{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }}
+    .campeao-build-item {{ min-width:0; position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px 4px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
+    .campeao-build-item-numero {{ position:absolute; top:4px; left:5px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:#a82de0; color:#fff; font-size:10px; font-weight:900; }}
+    .campeao-build-item-imagem {{ width:54px; height:54px; display:grid; place-items:center; overflow:hidden; border:1px solid #9e69c1; border-radius:9px; background:#21152d; }}
+    .campeao-build-item-imagem img {{ width:100%; height:100%; object-fit:contain; }}
+    .campeao-build-item-fallback {{ width:100%; height:100%; place-items:center; font-size:25px; }}
+    .campeao-build-item b {{ color:#f4e9ff; font-size:10px; line-height:1.25; overflow-wrap:anywhere; }}
+    .campeao-build-detalhes-visuais {{ display:grid; grid-template-columns:1fr; gap:10px; margin-top:12px; }}
+    .campeao-build-detalhe-grupo {{ min-width:0; padding:10px; border:1px solid #523765; border-radius:10px; background:linear-gradient(145deg,#1c1029,#100b18); }}
+    .campeao-build-detalhe-grupo>small {{ display:block; margin-bottom:8px; color:#d69cff; font-size:10px; font-weight:900; letter-spacing:1px; }}
+    .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
+    .campeao-build-detalhe-item {{ min-width:58px; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
+    .campeao-build-detalhe-imagem {{ width:44px; height:44px; object-fit:contain; border-radius:7px; }}
+    .campeao-build-detalhe-fallback {{ width:44px; height:44px; display:grid; place-items:center; overflow:hidden; color:#e8c8ff; font-size:12px; font-weight:900; text-align:center; }}
+    .campeao-build-detalhe-sem-imagem {{ border:1px dashed #69417e; border-radius:7px; color:#8e789d; }}
+    .campeao-build-detalhe-indisponivel {{ display:inline-block; padding:7px 10px; border:1px dashed #69417e; border-radius:8px; color:#bba8ca; font-size:11px; }}
+    .campeao-build-detalhe-icone {{ width:42px; height:42px; display:grid; place-items:center; border:1px solid #9e69c1; border-radius:9px; background:radial-gradient(circle at 35% 25%,#49305e,#171020 72%); font-size:23px; }}
+    .campeao-build-detalhe-habilidade {{ color:#fff; font-size:20px; font-weight:1000; font-family:Arial,sans-serif; text-shadow:0 0 10px #d52cff; }}
+    .campeao-build-detalhe-item b {{ color:#f4e9ff; font-size:10px; line-height:1.2; overflow-wrap:anywhere; }}
+    .campeao-build-detalhes {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }}
+    .campeao-build-detalhes div {{ display:flex; flex-direction:column; gap:5px; padding:10px; border:1px solid #523765; border-radius:8px; background:#160e20; min-width:0; }}
+    .campeao-build-detalhes small {{ color:#d69cff; font-size:10px; font-weight:900; }}
+    .campeao-build-detalhes b {{ color:#fff; font-size:12px; overflow-wrap:anywhere; }}
+    .campeao-build-estatisticas {{ display:flex; justify-content:space-around; flex-wrap:wrap; gap:12px; margin-top:12px; padding:11px; border-radius:8px; background:#0b0810; }}
+    .campeao-build-estatisticas span {{ display:flex; flex-direction:column; gap:3px; text-align:center; }}
+    .campeao-build-estatisticas b {{ color:#e5a2ff; font-size:16px; }}
+    .campeao-build-estatisticas small {{ color:#cbb8dc; font-size:10px; }}
+    .campeao-build-observacao {{ color:#f1ddff; font-size:13px; line-height:1.45; }}
+    .campeao-build-fonte {{ display:inline-block; margin-top:8px; padding:9px 12px; border:1px solid #a34bd1; border-radius:8px; color:#fff; background:#08060c; text-decoration:none; font-size:11px; font-weight:900; }}
+    .campeao-build-vazio {{ display:flex; align-items:center; gap:14px; padding:16px; border:1px dashed #9861b5; border-radius:12px; background:#170d22; }}
+    .campeao-build-vazio-icone {{ font-size:36px; }}
+    .campeao-build-vazio h3 {{ margin:0 0 5px; color:#f0d5ff; }}
+    .campeao-build-vazio p {{ margin:0; line-height:1.5; }}
+    @media(max-width:520px) {{
+        .campeao-build-card {{ padding:10px; }}
+        .campeao-build-itens {{ gap:5px; }}
+        .campeao-build-item {{ padding:7px 2px; }}
+        .campeao-build-item-imagem {{ width:42px; height:42px; }}
+        .campeao-build-item b {{ font-size:9px; }}
+        .campeao-build-detalhes {{ grid-template-columns:1fr; }}
+        .campeao-build-estatisticas {{ justify-content:space-between; }}
+    }}
     .campeao-stat-linha {{ display:grid; grid-template-columns:1.1fr repeat(4,1fr); gap:8px; padding:12px 8px; margin:8px 0; background:#1a1023; border:1px solid #080808; border-radius:8px; font-size:13px; }}
     .campeao-stat-linha span {{ display:flex; flex-direction:column; gap:4px; }}
     .campeao-stat-linha strong {{ color:#e0bdff; }}
@@ -2251,6 +2630,190 @@ Lágrima da Deusa|400|Magia
 Anel da Revelação|300|Magia
 """.strip().splitlines()
 
+# IDs dos ícones oficiais do Data Dragon para itens com correspondência conhecida.
+# Itens sem correspondência mantêm o fallback visual da categoria.
+# Imagens individuais de itens de Wild Rift (RiftGG).
+# Quando a fonte não possui um item, a página mantém o ícone da categoria.
+ITEM_ICONES = {
+    "Capuz da Morte de Rabadon": "rabadons-deathcap",
+    "Gume do Infinito": "infinity-edge",
+    "Força da Trindade": "trinity-force",
+    "Ampulheta de Zhonya": "stasis-enchant",
+    "Dança da Morte": "deaths-dance",
+    "Botas Galvanizadas de Aço": "plated-steelcaps",
+    "Lembranças do Lorde Dominik": "lord-dominiks-regards",
+    "Ruptor Divino": "divine-sunderer",
+    "Anjo Guardião": "guardian-angel",
+    "Armadura Sangrenta do Suserano": "overlords-bloodmail",
+    "Duplaguarda de Amaranto": "amaranths-twinguard",
+    "Sedenta por Sangue": "bloodthirster",
+    "Sinal de Sterak": "steraks-gage",
+    "Aurora e Crepúsculo": "dawnshroud",
+    "Criafendas": "riftmaker",
+    "Espada do Rei Destruído": "blade-of-the-ruined-king",
+    "Força do Vendaval": "galeforce",
+    "Hemodrenário": "goredrinker",
+    "Lança de Shojin": "spear-of-shojin",
+    "Orbe do Infinito": "infinity-orb",
+    "Quebracascos": "hullbreaker",
+    "Quebrapassos": "stridebreaker",
+    "Rancor de Serylda": "seryldas-grudge",
+    "A Coletora": "the-collector",
+    "Abraço de Seraph": "seraphs-embrace",
+    "Arco-escudo Imortal": "immortal-shieldbow",
+    "Cajado do Arcanjo": "archangels-staff",
+    "Colhedor de Essência": "essence-reaver",
+    "Crepúsculo de Draktharr": "duskblade-of-draktharr",
+    "Cutelo Negro": "black-cleaver",
+    "Desespero Eterno": "unending-despair",
+    "Flechatroz de Yun Tal": "https://cdn-guide.wildlegends.net/production/item/vp44I77iK6S1z9TyHD0h5q-ebMxsECKS.webp",
+    "Hexoplaca Experimental": "experimental-hexplate",
+    "Hidra Titânica": "titanic-hydra",
+    "Ímpeto Cósmico": "cosmic-drive",
+    "Lâmina da Fúria de Guinsoo": "guinsoos-rageblade",
+    "Lembrete Mortal": "mortal-reminder",
+    "Limiar da Noite": "edge-of-night",
+    "Mandíbula de Malmortius": "maw-of-malmortius",
+    "Manopla dos Glacinatas": "iceborn-gauntlet",
+    "Terminus": "terminus",
+    "Tormento de Liandry": "liandrys-torment",
+    "Céu Dividido": "sundered-sky",
+    "Dente de Na'Shor": "nashors-tooth",
+    "Eclipse": "eclipse",
+    "Égide de Fogo Solar": "sunfire-aegis",
+    "Faca de Statikk": "https://cdn-guide.wildlegends.net/production/item/q1um3HyMBBnrqo6CzPNtYvf-FOY4bLKj.webp",
+    "Hexótica C44": "https://cdn-guide.wildlegends.net/production/item/SCDEyQ7sTQJWaqmYvrEbBR0l2aX256Ps.webp",
+    "Lâmina Fantasma de Youmuu": "https://wildlegends.net/_ipx/w_160&q_80/items/3142.png",
+    "Manamune": "manamune",
+    "Mata-Cráquens": "kraken-slayer",
+    "Muramana": "muramana",
+    "Placa Gargolítica": "gargoyle-stoneplate",
+    "Armadura de Espinhos": "thornmail",
+    "Armadura de Warmog": "warmogs-armor",
+    "Ápice da Tempestade": "stormsurge",
+    "Coração de Aço": "heartsteel",
+    "Couraça do Defunto": "dead-mans-plate",
+    "Eco de Luden": "ludens-echo",
+    "Força da Natureza": "force-of-nature",
+    "Limite da Razão": "wits-end",
+    "Perdição de Lich": "lich-bane",
+    "Presa da Serpente": "serpents-fang",
+    "Presságio de Randuin": "randuins-omen",
+    "Resplendor Vazio": "hollow-radiance",
+    "Rookern Lamúrico": "kaenic-rookern",
+    "Serrespada Quimiopunk": "chempunk-chainsword",
+    "Cetro de Cristal de Rylai": "rylai-crystal-scepter",
+    "Foco do Horizonte": "horizon-focus",
+    "Malevolência": "malignance",
+    "Adagas Rápidas Navori": "navori-quickblades",
+    "Canhão Fumegante": "https://cdn-guide.wildlegends.net/production/item/DSX8SrExKumqg8PA6e-Y0El0FXTcLJhH.webp",
+    "Dançarina Fantasma": "phantom-dancer",
+    "Dardos de Caça-Demônios": "https://cdn-guide.wildlegends.net/production/item/tLL2xT1_b-fknppJ0i8uDy9l_9Zqowvy.webp",
+    "Explocinturão Hextec": "hextech-rocketbelt",
+    "Furacão de Runaan": "runaans-hurricane",
+    "Virtude Radiante": "radiant-virtue",
+    "Aproximação Invernal": "winters-approach",
+    "Bastão das Eras": "rod-of-ages",
+    "Fimbulwinter": "fimbulwinter",
+    "Mandato Imperial": "imperial-mandate",
+    "Redenção": "redemption",
+    "Tridente da Oceânide": "oceanids-trident",
+    "Coração Congelado": "frozen-heart",
+    "Morellonomicon": "morellonomicon",
+    "Bênção de Mikael": "https://cdn-guide.wildlegends.net/production/item/ZBsAtdv0Y-wJkTzZdJ23WY2pgbd4nMey.webp",
+    "Eco Harmônico": "harmonic-echo",
+    "Hino Bélico de Shurelya": "https://wildlegends.net/_ipx/w_160&q_80/items/2065.png",
+    "Medalhão dos Solari de Ferro": "locket-enchant",
+    "Juramento do Cavaleiro": "knights-vow",
+    "Armadilha de Yordle": "yordle-trap",
+    "Cajado Aquafluxo": "staff-of-flowing-waters",
+    "Convergência de Zeke": "zekes-convergence",
+    "Diadema de Canções": "dream-maker",
+    "Ecos de Helia": "https://cdn-guide.wildlegends.net/production/item/GbWXnn6yIAt1lgax0x_MLu8Dq2WX7VRn.webp",
+    "Máscara Abissal": "abyssal-mask",
+    "Tiara Sussurrante": "https://cdn-guide.wildlegends.net/production/item/t5auve-9uBYaT4UYxXm3GCtgZVJme9Ho.webp",
+    "Turíbulo Ardente": "ardent-censer",
+    "Grevas Bélicas": "berserkers-greaves",
+    "Mobilização Blindada": "https://cdn-guide.wildlegends.net/production/item/QvbuDW5pfNNVHR1VZQrpt6izcpNfXhAY.png",
+    "Sapatos Enfeitiçados": "https://cdn-guide.wildlegends.net/production/item/N8jdIeeSoaxGyVn_zZMBKvBIgvIhYkjr.webp",
+    "Botas de Mana": "boots-of-mana",
+    "Botas Galvanizadas de Aço": "plated-steelcaps",
+    "Grevas do Berserker": "https://wildlegends.net/_ipx/w_160&q_80/items/3047.png",
+    "Passos de Mercúrio": "mercurys-treads",
+    "Boots of Dynamism": "boots-of-dynamism",
+    "Gluttonous Greaves": "gluttonous-greaves",
+    "Botas Ionianas da Lucidez": "ionian-boots-of-lucidity",
+    "Ladrão de Almas de Mejai": "mejais-soulstealer",
+    "Espada G. p. C.": "b-f-sword",
+    "Armaguarda da Caçadora": "seekers-armguard",
+    "Bastão Desnecessariamente Grande": "needlessly-large-rod",
+    "Zelo": "zeal",
+    "Aljava Vespertina": "noonquiver",
+    "Máscara Assustadora": "haunting-guise",
+    "Brasa de Bami": "bamis-cinder",
+    "Capítulo Perdido": "lost-chapter",
+    "Cetro Vampírico": "vampiric-scepter",
+    "Hexdrinker": "hexdrinker",
+    "Machado Termestre": "phage",
+    "Martelo de Guerra de Caulfield": "caulfields-warhammer",
+    "Punho de Jaurim": "jaurims-fist",
+    "Último Sussurro": "last-whisper",
+    "Alternador Hextec": "hextech-alternator",
+    "Bandana de Mercúrio": "quicksilver-enchant",
+    "Capuz do Espectro": "spectres-cowl",
+    "Catalisador das Eras": "catalyst-of-aeons",
+    "Carapaça do Vigia": "wardens-mail",
+    "Cinto do Gigante": "giants-belt",
+    "Colete Espinhoso": "bramble-vest",
+    "Fago": "phage",
+    "Gema Ardente": "kindlegem",
+    "Proteção Glacial": "glacial-shroud",
+    "Punhal Serrilhado": "serrated-dirk",
+    "Cintilação Etérea": "aether-wisp",
+    "Arco Recurvo": "recurve-bow",
+    "Capa Negatron": "negatron-cloak",
+    "Códex Demoníaco": "fiendish-codex",
+    "Cota de Malha": "chain-vest",
+    "Orbe do Oblívio": "oblivion-orb",
+    "Chamado do Carrasco": "executioners-calling",
+    "Estilhaço de Kircheis": "kircheis-shard",
+    "Fulgor": "sheen",
+    "Picareta": "https://cdn-guide.wildlegends.net/production/item/AG2AEQ1NhW9H7hwiwdKMM2k3CcXobIw8.webp",
+    "Varinha Explosiva": "blasting-wand",
+    "Ídolo Proibido": "forbidden-idol",
+    "Couraça de Pano": "cloth-armor",
+    "Cristal de Rubi": "ruby-crystal",
+    "Escudo Relicário": "relic-shield",
+    "Espada Longa": "long-sword",
+    "Foice Espectral": "spectral-sickle",
+    "Luvas da Pancadaria": "brawlers-gloves",
+    "Manto Anula-Magia": "null-magic-mantle",
+    "Tomo Amplificador": "amplifying-tome",
+    "Adaga": "dagger",
+    "Botas da Velocidade": "boots-of-speed",
+    "Lágrima da Deusa": "tear-of-the-goddess",
+    "Anel da Revelação": "ring-of-revelation",
+    "Cimitarra Mercurial": "https://cdn-guide.wildlegends.net/production/item/ZHEIu-XNytygpnrVVKlO1zDZxxbf8bhu.webp",
+    "Cajado do Vazio": "https://wildlegends.net/_ipx/w_160&q_80/items/3135.png",
+    "Chuva de Canivete": "https://wildlegends.net/_ipx/w_160&q_80/items/3095.png",
+    "Criptoflora": "https://wildlegends.net/_ipx/w_160&q_80/items/3137.png",
+    "Véu da Banshee": "https://wildlegends.net/_ipx/w_160&q_80/items/3102.png",
+    "Maldição Sanguessuga": "https://wildlegends.net/_ipx/w_160&q_80/items/4010.png",
+    "Tocha de Chamas Negras": "https://wildlegends.net/_ipx/w_160&q_80/items/2503.png",
+    "Manto da Aurora": "https://cdn-guide.wildlegends.net/production/item/u7Hphh_znMVXXZxG-3w36Y2LnkZDotqL.png",
+    "Manto da Meia-noite": "https://cdn-guide.wildlegends.net/production/item/IHio0EBM-p_lpQ_iIRzYVrWWdB7tMxcF.png",
+    "Armorcrusher Boots": "https://cdn-guide.wildlegends.net/production/item/LReBaPgnIO3Hn1ewgvt12ZkXB7hL8sd8.webp",
+    "Esmagadores Acorrentados": "https://cdn-guide.wildlegends.net/production/item/mHFmOwSaHbkCu1Qfzb3YdKJ0hWN3ln5-.webp",
+    "Immortal Treads": "https://cdn-guide.wildlegends.net/production/item/YODvryAH7TYoxKHEuImpRw-s3mufypJZ.webp",
+    "Lucidez Escarlate": "https://cdn-guide.wildlegends.net/production/item/4Vnkie2ZPdZ4nYR9F4wyg_5jOV3C0p0c.webp",
+    "Bastião da Montanha": "https://cdn-guide.wildlegends.net/production/item/49BkUT_u_aJMBr6pjSmin80B6HgJKIFH.webp",
+    "Foice da Névoa Negra": "https://cdn-guide.wildlegends.net/production/item/k85MDd_Y5K85gqayJ2gLzI0NwfhGmXTG.webp",
+    "Barreira Verdejante": "https://cdn-guide.wildlegends.net/production/item/_MyjhAKYTz8Zz38DnCtnqWF500WVAMrY.webp",
+    "Ametista do Vazio": "https://cdn-guide.wildlegends.net/production/item/Nf14HISQZNBFFK_Vy0oK_gmac2wOS5WA.webp",
+    "Cinzas do Destino": "https://cdn-guide.wildlegends.net/production/item/bgZxyEcWTwM5322dcdvwspts86Aph1Wd.webp",
+    "Couraça Lunar Alada": "https://wildlegends.net/_ipx/w_160&q_80/items/3066.png",
+    "Espelho de Bandópolis": "https://cdn-guide.wildlegends.net/production/item/fkOv6pt32JCqhASTo3XW06TQXu7Qpoq7.webp"
+}
 # Ícones externos removidos: usamos fallback local para não depender de fontes de terceiros.
 def descricao_item(nome, categoria):
     nome_lower = nome.lower()
@@ -2325,11 +2888,15 @@ def itens():
             nome_html = escape(nome)
             categoria_html = escape(categoria)
             descricao = escape(descricao_item(nome, categoria))
-            id_icone = None
+            id_icone = ITEM_ICONES.get(nome)
+            url_icone = (
+                id_icone if isinstance(id_icone, str) and id_icone.startswith("https://")
+                else ("https://assets.riftgg.app/items/" + id_icone + ".webp" if id_icone else "")
+            )
             imagem_item = (
-                f'<img class="item-imagem" src="/icons/items/{id_icone}.webp" '
+                f'<img class="item-imagem" src="{url_icone}" '
                 f'alt="Ícone de {nome_html}" loading="lazy" '
-                f'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'inline\';">'
+                f"onerror=\"this.style.display='none'; this.nextElementSibling.style.display='inline';\">"
                 if id_icone else ''
             )
             cards += f"""
@@ -2561,18 +3128,6 @@ def builds():
             """
         cards += '</section>'
 
-    links = [
-        ("Wild Rift Tools", "https://wildrifttools.com/guides/", "Guias e builds por função."),
-        ("Rift Nexus Brasil", "https://riftnexusbrasil.com.br/builds", "Builds em português; confira região, patch e período."),
-        ("WildRiftFire", "https://www.wildriftfire.com/", "Guias de campeões e estratégias."),
-        ("RiftGG", "https://www.riftgg.app/en/champions", "Builds e guias da comunidade."),
-        ("Wild Rift Guides", "https://wildriftguides.gg/", "Guias publicados por jogadores.")
-    ]
-    fontes_html = "".join(
-        '<a class="build-fonte-link" href="' + escape(url) +
-        '" target="_blank" rel="noopener noreferrer">' + escape(nome) + ' ↗</a>'
-        for nome, url, descricao in links
-    )
     conteudo = f"""
     <div class="build-container">
         <h2>BUILDS WILD RIFT 😈</h2>
@@ -2593,7 +3148,13 @@ def builds():
         <section class="build-fontes">
             <h3>FONTES PARA PESQUISA E CONFERÊNCIA</h3>
             <p>As fontes são consultadas e registradas manualmente. Não fazemos raspagem automática nem republicamos conteúdo protegido. Dados de campeão sem detalhamento por build não entram neste ranking.</p>
-            <div class="build-fontes-links">{fontes_html}</div>
+            <div class="build-fontes-links">
+                <a class="build-fonte-link" href="https://wildrifttools.com/guides/" target="_blank" rel="noopener noreferrer">Wild Rift Tools ↗</a>
+                <a class="build-fonte-link" href="https://riftnexusbrasil.com.br/builds" target="_blank" rel="noopener noreferrer">Rift Nexus Brasil ↗</a>
+                <a class="build-fonte-link" href="https://www.wildriftfire.com/" target="_blank" rel="noopener noreferrer">WildRiftFire ↗</a>
+                <a class="build-fonte-link" href="https://www.riftgg.app/en/champions" target="_blank" rel="noopener noreferrer">RiftGG ↗</a>
+                <a class="build-fonte-link" href="https://wildriftguides.gg/" target="_blank" rel="noopener noreferrer">Wild Rift Guides ↗</a>
+            </div>
         </section>
         <p class="build-nota">Metodologia: janela móvel de 20 dias; mínimo de 30 partidas por configuração; ordenação por limite inferior de Wilson (95%), que reduz o efeito de amostras pequenas. A taxa de vitória e o volume de partidas também são exibidos. Não é ranking oficial da Riot.</p>
         <a class="botao" href="/campeoes">VER CAMPEÕES</a>
@@ -2788,9 +3349,33 @@ def api_poro():
             raise ValueError("Resposta vazia")
         return jsonify({"resposta":resposta_poro})
     except HTTPError as erro:
+        # A API pode devolver HTTP 429 tanto por excesso de requisições
+        # quanto por falta de créditos/limite de faturamento. Diferenciamos
+        # os casos para o usuário saber como resolver.
+        try:
+            corpo_erro = erro.read().decode("utf-8", errors="replace")
+            detalhe_erro = json.loads(corpo_erro).get("error", {})
+            if not isinstance(detalhe_erro, dict):
+                detalhe_erro = {}
+        except (ValueError, TypeError, json.JSONDecodeError):
+            detalhe_erro = {}
+
+        codigo_erro = str(detalhe_erro.get("code") or detalhe_erro.get("type") or "").lower()
+        mensagem_erro = str(detalhe_erro.get("message") or "").lower()
+
+        if erro.code == 401:
+            return jsonify({"erro":"A chave da inteligência do PORO foi recusada. Confira a variável OPENAI_API_KEY no Render."}),503
+        if erro.code == 403:
+            return jsonify({"erro":"A chave do PORO não tem permissão para usar o modelo configurado. Confira o projeto e o modelo na plataforma da OpenAI."}),503
         if erro.code == 429:
-            return jsonify({"erro":"O PORO recebeu muitas solicitações. Tente novamente em instantes."}),429
-        return jsonify({"erro":"A conexão com a inteligência do PORO falhou. Confira a configuração da API no servidor."}),502
+            if codigo_erro in ("insufficient_quota", "billing_hard_limit_reached", "usage_limit_reached") or "quota" in mensagem_erro or "billing" in mensagem_erro:
+                return jsonify({"erro":"A API do PORO está sem créditos disponíveis ou atingiu o limite de gastos. É necessário conferir faturamento e limites da API na plataforma da OpenAI; esperar alguns minutos não resolve esse tipo de bloqueio."}),503
+            espera = erro.headers.get("Retry-After", "").strip() if erro.headers else ""
+            complemento = (" Aguarde " + espera + " segundos antes de tentar novamente.") if espera.isdigit() else " Aguarde um pouco antes de tentar novamente."
+            return jsonify({"erro":"A API limitou temporariamente a velocidade de mensagens do PORO." + complemento}),429
+        if erro.code >= 500:
+            return jsonify({"erro":"A inteligência do PORO está temporariamente indisponível. Tente novamente em instantes."}),502
+        return jsonify({"erro":"A conexão com a inteligência do PORO falhou (HTTP " + str(erro.code) + "). Confira a configuração da API no servidor."}),502
     except (URLError, TimeoutError):
         return jsonify({"erro":"Não consegui alcançar a inteligência do PORO agora. Tente novamente."}),502
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
