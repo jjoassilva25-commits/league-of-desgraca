@@ -194,74 +194,236 @@ def criar_banco():
     banco.commit()
     banco.close()
 
-# PAGINA INICIAL
+# BUSCA GLOBAL E META
+CAMPEOES_PESQUISA = [
+    "Aatrox",
+    "Ahri",
+    "Akali",
+    "Akshan",
+    "Alistar",
+    "Ambessa",
+    "Amumu",
+    "Annie",
+    "Ashe",
+    "Aurelion Sol",
+    "Aurora",
+    "Bardo",
+    "Blitzcrank",
+    "Brand",
+    "Braum",
+    "Caitlyn",
+    "Camille",
+    "Cho'Gath",
+    "Corki",
+    "Darius",
+    "Diana",
+    "Dr. Mundo",
+    "Draven",
+    "Ekko",
+    "Evelynn",
+    "Ezreal",
+    "Fiddlesticks",
+    "Fiora",
+    "Fizz",
+    "Galio",
+    "Garen",
+    "Gnar",
+    "Gragas",
+    "Graves",
+    "Gwen",
+    "Hecarim",
+    "Heimerdinger",
+    "Hwei",
+    "Irelia",
+    "Janna",
+    "Jarvan IV",
+    "Jax",
+    "Jayce",
+    "Jhin",
+    "Jinx",
+    "K'Sante",
+    "Kai'Sa",
+    "Kalista",
+    "Karma",
+    "Kassadin",
+    "Katarina",
+    "Kayle",
+    "Kayn",
+    "Kennen",
+    "Kha'Zix",
+    "Kindred",
+    "Kog'Maw",
+    "Lee Sin",
+    "Leona",
+    "Lillia",
+    "Lissandra",
+    "Lucian",
+    "Lulu",
+    "Lux",
+    "Malphite",
+    "Maokai",
+    "Master Yi",
+    "Mel",
+    "Milio",
+    "Miss Fortune",
+    "Mordekaiser",
+    "Morgana",
+    "Nami",
+    "Nasus",
+    "Nautilus",
+    "Nidalee",
+    "Nilah",
+    "Nocturne",
+    "Norra",
+    "Nunu e Willump",
+    "Olaf",
+    "Orianna",
+    "Ornn",
+    "Pantheon",
+    "Poppy",
+    "Pyke",
+    "Rakan",
+    "Rammus",
+    "Rek'Sai",
+    "Rell",
+    "Renekton",
+    "Rengar",
+    "Riven",
+    "Rumble",
+    "Ryze",
+    "Samira",
+    "Senna",
+    "Seraphine",
+    "Sett",
+    "Shen",
+    "Shyvana",
+    "Singed",
+    "Sion",
+    "Sivir",
+    "Skarner",
+    "Smolder",
+    "Sona",
+    "Soraka",
+    "Swain",
+    "Sylas",
+    "Syndra",
+    "Taliyah",
+    "Talon",
+    "Teemo",
+    "Thresh",
+    "Tristana",
+    "Tryndamere",
+    "Twisted Fate",
+    "Twitch",
+    "Urgot",
+    "Varus",
+    "Vayne",
+    "Veigar",
+    "Vel'Koz",
+    "Vex",
+    "Vi",
+    "Viego",
+    "Viktor",
+    "Vladimir",
+    "Volibear",
+    "Warwick",
+    "Wukong",
+    "Xayah",
+    "Xin Zhao",
+    "Yasuo",
+    "Yone",
+    "Yunara",
+    "Yuumi",
+    "Zed",
+    "Zeri",
+    "Ziggs",
+    "Zilean",
+    "Zoe",
+    "Zyra"
+]
 
+@app.route("/buscar")
+def buscar():
+    termo = request.args.get("q", "").strip()[:70]
+    normalizar = lambda valor: unicodedata.normalize("NFKD", valor).encode("ascii", "ignore").decode("ascii").casefold()
+    encontrados = [nome for nome in CAMPEOES_PESQUISA if termo and normalizar(termo) in normalizar(nome)]
+    if not termo:
+        conteudo = """<section class="card"><h1>Busca do League Of Desgraça</h1><p>Digite o nome de um campeão ou explore as seções do portal.</p><a class="botao" href="/campeoes">Explorar campeões</a> <a class="botao" href="/builds">Ver builds</a> <a class="botao" href="/itens">Ver itens</a></section>"""
+    elif encontrados:
+        itens = "".join(f'<a class="resultado-busca" href="/campeao/{quote(nome)}"><span>⚔</span><b>{escape(nome)}</b><span>Ver campeão →</span></a>' for nome in encontrados)
+        conteudo = f'<section class="card"><span class="inicio-selo">RESULTADOS DA BUSCA</span><h1>Resultados para “{escape(termo)}”</h1><div class="resultados-busca">{itens}</div></section>'
+    else:
+        conteudo = f'<section class="card"><span class="inicio-selo">NENHUM RESULTADO</span><h1>Não encontramos “{escape(termo)}”</h1><p>Tente outro nome ou navegue pelas seções do portal.</p><a class="botao" href="/campeoes">Ver campeões</a> <a class="botao" href="/builds">Explorar builds</a></section>'
+    return pagina("Busca", conteudo)
+
+
+@app.route("/meta")
+def meta():
+    conteudo = """
+    <section class="meta-hero">
+        <span class="inicio-selo">ESTRATÉGIA E EVOLUÇÃO</span>
+        <h1>Meta do Wild Rift</h1>
+        <p>Encontre campeões para estudar, explore combinações e consulte as builds disponíveis no portal.</p>
+        <div class="inicio-acoes"><a class="botao" href="/builds">Explorar builds</a><a class="botao botao-secundario" href="/campeoes">Ver campeões</a></div>
+    </section>
+    <section class="meta-grid">
+        <a class="atalho-jogo" href="/campeoes"><span class="atalho-icone">⚔</span><span class="atalho-texto"><b>Campeões</b><small>Conheça os estilos de jogo.</small></span></a>
+        <a class="atalho-jogo" href="/builds"><span class="atalho-icone">▱</span><span class="atalho-texto"><b>Builds</b><small>Consulte combinações disponíveis.</small></span></a>
+        <a class="atalho-jogo" href="/itens"><span class="atalho-icone">✦</span><span class="atalho-texto"><b>Itens</b><small>Veja efeitos e possibilidades.</small></span></a>
+    </section>
+    <p class="meta-nota">As tendências mudam conforme atualizações e balanceamentos. Consulte as páginas de campeões e builds para conferir as informações disponíveis.</p>
+    """
+    return pagina("Meta", conteudo)
+
+
+# PAGINA INICIAL
 @app.route("/")
 def inicio():
+    if "usuario" in session:
+        saudacao = f'Bem-vindo de volta, {escape(session["usuario"])}!'
+        acao_conta = '<a class="hero-cta hero-cta-secundario" href="/perfil">Meu perfil <span>→</span></a>'
+    else:
+        saudacao = "O seu hub completo de <em>Wild Rift!</em>"
+        acao_conta = '<a class="hero-cta hero-cta-secundario" href="/cadastro">Criar minha conta <span>→</span></a>'
 
     atalhos = """
-    <section class="inicio-atalhos">
-        <a class="atalho-jogo" href="/campeoes">
-            <span class="atalho-icone icone-campeoes" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><path d="M32 5 39 19 55 22 44 34 47 51 32 43 17 51 20 34 9 22 25 19Z"/><path d="M32 17v22M21 28h22"/></svg>
-            </span>
-            <span class="atalho-texto"><b>CAMPEÕES</b><small>Conheça os guerreiros</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
-        <a class="atalho-jogo" href="/itens">
-            <span class="atalho-icone icone-itens" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><path d="M32 6 53 19 46 48 32 58 18 48 11 19Z"/><path d="m11 19 21 13 21-13M32 32v26M22 13l10 19 10-19"/></svg>
-            </span>
-            <span class="atalho-texto"><b>ITENS</b><small>Monte sua estratégia</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
-        <a class="atalho-jogo" href="/builds">
-            <span class="atalho-icone icone-builds" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><path d="M32 6 52 14V29C52 42 43 52 32 58 21 52 12 42 12 29V14Z"/><path d="m22 32 7 7 14-16"/></svg>
-            </span>
-            <span class="atalho-texto"><b>BUILDS</b><small>Prepare sua combinação</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
-        <a class="atalho-jogo" href="/jogadores">
-            <span class="atalho-icone icone-jogadores" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><circle cx="24" cy="22" r="10"/><circle cx="44" cy="25" r="8"/><path d="M6 54c1-12 8-18 18-18s17 6 18 18M39 40c10-3 18 3 19 14"/></svg>
-            </span>
-            <span class="atalho-texto"><b>JOGADORES</b><small>Veja o ranking da comunidade</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
+    <section class="inicio-atalhos" aria-label="Áreas do portal">
+        <a class="atalho-jogo" href="/campeoes"><span class="atalho-icone">♜</span><span class="atalho-texto"><b>Campeões</b><small>Veja todos os campeões do Wild Rift.</small></span></a>
+        <a class="atalho-jogo" href="/builds"><span class="atalho-icone">⚔</span><span class="atalho-texto"><b>Builds</b><small>As melhores combinações disponíveis.</small></span></a>
+        <a class="atalho-jogo" href="/itens"><span class="atalho-icone">▱</span><span class="atalho-texto"><b>Itens</b><small>Conheça os itens e efeitos.</small></span></a>
+        <a class="atalho-jogo" href="/jogadores"><span class="atalho-icone">🏆</span><span class="atalho-texto"><b>Ranking</b><small>Veja os jogadores da comunidade.</small></span></a>
+        <a class="atalho-jogo" href="/meta"><span class="atalho-icone">▥</span><span class="atalho-texto"><b>Meta</b><small>Tendências e estratégias em destaque.</small></span></a>
     </section>
     """
-
-    if "usuario" in session:
-        usuario = escape(session["usuario"])
-        boas_vindas = f"""
-        <div class="inicio-hero">
-            <span class="inicio-selo">PORTAL DA COMUNIDADE</span>
-            <h2>Bem-vindo, {usuario}! 😈</h2>
-            <p>Você está dentro do League Of Desgraça. Escolha seu próximo desafio!</p>
-            <div class="inicio-acoes">
-                <a class="botao" href="/perfil">MEU PERFIL</a>
-                <a class="botao botao-secundario" href="/jogadores">VER JOGADORES</a>
-            </div>
+    destaques = """
+    <section class="destaques-semana">
+        <div class="secao-titulo"><h2><span>ϟ</span> Destaques da Semana</h2><a href="/campeoes">Ver mais <b>›</b></a></div>
+        <div class="destaques-grade">
+            <a class="destaque-campeao" href="/campeao/Aatrox"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Aatrox_0.jpg" alt="Aatrox" loading="lazy"><span><b>Aatrox</b><small>O campeão Darkin</small></span></a>
+            <a class="destaque-campeao" href="/campeao/Jinx"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Jinx_0.jpg" alt="Jinx" loading="lazy"><span><b>Jinx</b><small>A Mina-Louca de Zaun</small></span></a>
+            <a class="destaque-campeao" href="/campeao/Yasuo"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Yasuo_0.jpg" alt="Yasuo" loading="lazy"><span><b>Yasuo</b><small>O Imperdoável</small></span></a>
+            <a class="destaque-campeao" href="/campeao/Ahri"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg" alt="Ahri" loading="lazy"><span><b>Ahri</b><small>A Raposa de Nove Caudas</small></span></a>
         </div>
-        """
-    else:
-        boas_vindas = """
-        <div class="inicio-hero">
-            <span class="inicio-selo">SUA CENTRAL GAMER</span>
-            <h2>LEAGUE OF DESGRAÇA 😈</h2>
-            <p>Sua comunidade gamer começa aqui. Entre na arena, descubra campeões e prepare sua próxima vitória!</p>
-            <div class="inicio-acoes">
-                <a class="botao" href="/cadastro">CRIAR CONTA</a>
-                <a class="botao botao-secundario" href="/login">FAZER LOGIN</a>
-            </div>
+    </section>
+    """
+    conteudo = f"""
+    <section class="home-hero">
+        <div class="hero-mascote"><img src="/static/logo-poro.svg" alt="Poro mascote do League Of Desgraça"></div>
+        <div class="hero-copy">
+            <span class="hero-coroa">♛</span><span class="hero-overline">LEAGUE OF</span>
+            <h1>DESGRAÇA</h1><h2>{saudacao}</h2>
+            <p>Builds, campeões, itens, meta, ranking, dicas e muito mais para você evoluir no Wild Rift.</p>
+            <div class="hero-acoes"><a class="hero-cta" href="/campeoes"><span>⚔</span> Explorar Campeões <b>›</b></a><a class="hero-cta hero-cta-secundario" href="/meta"><span>↗</span> Ver o Meta Atual <b>›</b></a>{acao_conta}</div>
         </div>
-        """
-
-    return pagina("Início", boas_vindas + atalhos)
+    </section>
+    {atalhos}
+    {destaques}
+    """
+    return pagina("Início", conteudo)
 
 
 # CADASTRO
+
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
 
@@ -782,8 +944,9 @@ def pagina(titulo, conteudo):
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="theme-color" content="#080b16">
+        <meta name="theme-color" content="#10051d">
         <title>{{ titulo }} - LEAGUE OF DESGRACA</title>
+        <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo-poro.svg') }}">
         <style>
             :root {
                 color-scheme: dark;
@@ -1051,15 +1214,15 @@ def pagina(titulo, conteudo):
                 *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
             }
             /* PORO — mascote e assistente flutuante */
-            .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:76px;height:76px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #d5f2ff;background:radial-gradient(circle at 34% 22%,#fff 0,#f4fcff 48%,#b7e3f6 100%);box-shadow:0 9px 30px #0009,0 0 0 5px #9fe3ff20,0 0 28px #5dcfff85;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite;transition:transform .2s,box-shadow .2s}
-            .poro-botao:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 12px 34px #000a,0 0 0 7px #9fe3ff30,0 0 34px #5dcfffad}
+            .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:76px;height:76px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #d98aff;background:radial-gradient(circle at 34% 22%,#fff 0,#f7eaff 48%,#6c2ba5 100%);box-shadow:0 9px 30px #0009,0 0 0 5px #c76bff25,0 0 28px #a52cff99;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite;transition:transform .2s,box-shadow .2s}
+            .poro-botao:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 12px 34px #000a,0 0 0 7px #d98aff40,0 0 34px #b84cffcc}
             .poro-avatar-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #416b8060)}
             .poro-botao .poro-avatar-svg{width:68px;height:68px}.poro-ponto{position:absolute;right:1px;top:1px;width:13px;height:13px;border:2px solid #081020;border-radius:50%;background:#55e69b}
             @keyframes poro-flutuar{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
-            .poro-painel{position:fixed;right:22px;bottom:112px;z-index:1001;width:min(380px,calc(100vw - 28px));height:min(560px,calc(100dvh - 140px));display:none;flex-direction:column;overflow:hidden;color:#f5f8ff;background:linear-gradient(155deg,#172440,#090f20 78%);border:1px solid #9bdfffad;border-radius:20px;box-shadow:0 18px 55px #000a,0 0 30px #55c9ff22}
+            .poro-painel{position:fixed;right:22px;bottom:112px;z-index:1001;width:min(380px,calc(100vw - 28px));height:min(560px,calc(100dvh - 140px));display:none;flex-direction:column;overflow:hidden;color:#f5f8ff;background:linear-gradient(155deg,#21143c,#090f20 78%);border:1px solid #c77bffad;border-radius:20px;box-shadow:0 18px 55px #000a,0 0 30px #a52cff33}
             .poro-painel.aberto{display:flex;animation:poro-entrada .24s ease-out}
             @keyframes poro-entrada{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-            .poro-topo{display:flex;align-items:center;gap:11px;padding:13px 15px;background:linear-gradient(110deg,#263c68,#30245a);border-bottom:1px solid #89c3ff4d}
+            .poro-topo{display:flex;align-items:center;gap:11px;padding:13px 15px;background:linear-gradient(110deg,#48216e,#30245a);border-bottom:1px solid #c77bff66}
             .poro-mini{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 25%,#fff,#dff5ff);border:1px solid #bdeaff;box-shadow:0 2px 10px #0005}.poro-mini .poro-avatar-svg{width:45px;height:45px}
             .poro-titulo{flex:1;min-width:0}.poro-titulo strong{display:block;font-size:14px;letter-spacing:1px}.poro-titulo small{color:#b9d9f4;font-size:11px}
             .poro-fechar{min-width:35px;width:35px;height:35px;padding:0;margin:0;border-radius:9px}
@@ -1069,15 +1232,74 @@ def pagina(titulo, conteudo):
             .poro-digitando{color:#9dc8e7;font-size:11px;padding:0 14px 7px}.poro-form{display:flex;gap:8px;padding:10px;border-top:1px solid #779edc38;background:#040914bf}
             .poro-form input{flex:1;min-width:0;margin:0;padding:11px;font-size:13px}.poro-form button{min-width:76px;margin:0;padding:8px}
             @media(max-width:600px){.poro-botao{right:14px;bottom:14px;width:68px;height:68px}.poro-botao .poro-avatar-svg{width:61px;height:61px}.poro-painel{right:10px;bottom:92px;width:calc(100vw - 20px);height:min(70dvh,580px)}}
+        
+            :root{--fundo:#090511;--painel:rgba(22,10,37,.94);--painel-2:rgba(31,13,50,.96);--linha:rgba(199,76,255,.48);--roxo:#d52cff;--azul:#5b9cff;--texto:#faf5ff;--suave:#d5c3e6}
+            body{background-color:#090511;background-image:radial-gradient(ellipse at 50% 12%,rgba(113,28,164,.22),transparent 45%),linear-gradient(180deg,rgba(8,4,16,.95),rgba(8,4,16,.98)),url("/static/hero-arena.svg");background-position:center top;background-size:cover;background-attachment:fixed}
+            .site-header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:clamp(10px,1.5vw,24px);min-height:92px;padding:8px clamp(12px,2vw,30px);background:rgba(9,5,17,.96);border-bottom:1px solid rgba(203,65,255,.7);box-shadow:0 5px 28px rgba(0,0,0,.4);backdrop-filter:blur(18px)}
+            .site-header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,#9e28ff,#ed59ff,transparent);box-shadow:0 0 15px #c52cff}
+            .brand{display:flex;align-items:center;gap:10px;flex:0 0 auto;color:#fff;text-decoration:none;min-width:230px}
+            .brand img{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 0 9px #bd36ff88)}
+            .brand span{display:flex;flex-direction:column;line-height:.9;font-family:Georgia,serif;font-style:italic;font-weight:900;letter-spacing:-1px}
+            .brand b{font-size:clamp(16px,1.8vw,25px);color:#fff}
+            .brand strong{font-size:clamp(22px,2.5vw,34px);color:#d839ff;text-shadow:0 0 15px #b22cff66}
+            .top-nav{display:flex;align-items:center;justify-content:center;gap:clamp(4px,.7vw,12px);flex:1;min-width:0;padding:0;background:transparent;border:0}
+            .top-nav a{display:flex;align-items:center;gap:7px;padding:12px 8px;color:#f8efff;text-decoration:none;font-size:clamp(12px,1.15vw,16px);font-weight:800;white-space:nowrap;border:0;border-radius:0;background:transparent;letter-spacing:0}
+            .top-nav a:hover,.top-nav a:first-child{color:#f08aff;background:transparent;box-shadow:inset 0 -3px #d83bff;transform:none}
+            .header-search{display:flex;align-items:center;gap:7px;flex:0 1 260px;min-width:145px;margin:0;padding:5px 10px;border:1px solid #76608b;border-radius:24px;background:#120c1c}
+            .header-search span{font-size:22px;color:#fff}
+            .header-search input{min-width:0;margin:0;padding:6px 0;border:0;background:transparent;box-shadow:none;font-size:12px}
+            .header-search button{min-width:28px;min-height:28px;margin:0;padding:2px;border:0;background:transparent;box-shadow:none;color:#f3b4ff!important}
+            .header-account{width:44px;height:44px;display:grid;place-items:center;flex:0 0 44px;border:1px solid #8c78a4;border-radius:50%;color:#fff;text-decoration:none;font-size:25px;background:#171021}
+            .menu-toggle{display:none}.legacy-nav{display:none}
+            main{width:min(100% - 58px,1480px);margin:0 auto 48px;padding:0;min-height:52vh}
+            .home-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.3fr);align-items:center;gap:clamp(22px,4vw,70px);min-height:460px;padding:30px clamp(16px,3vw,48px);overflow:hidden;background:linear-gradient(90deg,rgba(10,5,22,.2),rgba(10,5,22,.66) 42%,rgba(10,5,22,.18)),url("/static/hero-arena.svg") center/cover;border-bottom:1px solid #a22cff66}
+            .home-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(13,4,28,.12),rgba(11,5,23,.78) 43%,rgba(10,4,20,.25))}
+            .hero-mascote{display:flex;align-items:center;justify-content:center;min-width:0}
+            .hero-mascote img{width:min(100%,390px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 20px #b72bff99)}
+            .hero-copy{max-width:720px;padding:12px 0;text-shadow:0 3px 18px #000}
+            .hero-coroa{display:block;text-align:center;margin:0 0 2px;color:#e34aff;font-size:64px;line-height:.9;text-shadow:0 0 22px #d02cff}
+            .hero-overline{display:block;font-family:Georgia,serif;font-style:italic;font-size:clamp(30px,4vw,58px);font-weight:900;line-height:1;color:#fff}
+            .hero-copy h1{margin:0;color:#d92cff;font-family:Georgia,serif;font-style:italic;font-size:clamp(48px,6vw,86px);line-height:.95;letter-spacing:-3px;text-shadow:0 0 22px #a72bff88}
+            .hero-copy h2{margin:18px 0 8px;color:#fff;font-size:clamp(19px,2.3vw,30px);font-style:italic}
+            .hero-copy h2 em{color:#e45aff}.hero-copy p{max-width:680px;margin:8px 0 18px;color:#f0e8f7;font-size:clamp(15px,1.6vw,21px);line-height:1.45}
+            .hero-acoes{display:flex;flex-wrap:wrap;gap:12px}
+            .hero-cta{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:58px;padding:12px 24px;border:1px solid #ed69ff;border-radius:14px;background:linear-gradient(110deg,#a10ce0,#6415a8);box-shadow:0 0 18px #cf3bff88,inset 0 1px #fff8;color:#fff!important;text-decoration:none;font-size:17px;font-weight:900}
+            .hero-cta span{font-size:23px}.hero-cta b{font-size:25px}.hero-cta-secundario{background:rgba(12,7,22,.82);box-shadow:none}
+            .hero-cta:hover{transform:translateY(-2px);filter:brightness(1.15)}
+            .inicio-atalhos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin:0;padding:24px 0 34px;border-bottom:1px solid #a62bff66}
+            .atalho-jogo{min-width:0;min-height:112px;display:flex;align-items:center;gap:14px;padding:16px;border:1px solid #c44cff;border-radius:16px;background:linear-gradient(145deg,rgba(45,20,67,.88),rgba(18,10,30,.95));box-shadow:0 0 18px #6d1b9a22;color:#fff;text-decoration:none}
+            .atalho-jogo:hover{border-color:#f18bff;box-shadow:0 0 22px #c13dff66;transform:translateY(-3px)}
+            .atalho-icone{flex:0 0 58px;width:58px;height:58px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#ee79ff,#a328dc);color:#fff;font-size:34px;line-height:1}
+            .atalho-texto b{font-size:17px}.atalho-texto small{font-size:13px;line-height:1.35;color:#ead7f7}
+            .destaques-semana{padding:26px 0 42px}.secao-titulo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+            .secao-titulo h2{display:flex;align-items:center;gap:14px;margin:0;color:#fff;font-size:clamp(24px,3vw,36px)}
+            .secao-titulo h2 span{color:#e34aff;font-size:42px}.secao-titulo>a{color:#e77aff;text-decoration:none;font-size:16px;font-weight:900}.secao-titulo>a b{font-size:28px;margin-left:8px}
+            .destaques-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+            .destaque-campeao{position:relative;display:block;min-height:210px;aspect-ratio:1.45;overflow:hidden;border:1px solid #b640ef;border-radius:16px;background:#160d24;color:#fff;text-decoration:none;box-shadow:0 10px 28px #0007}
+            .destaque-campeao img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;transition:transform .35s}.destaque-campeao:hover img{transform:scale(1.07)}
+            .destaque-campeao:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgba(7,3,14,.95))}
+            .destaque-campeao span{position:absolute;z-index:1;left:16px;right:12px;bottom:13px;display:flex;flex-direction:column;text-shadow:0 2px 8px #000}
+            .destaque-campeao b{font-size:20px}.destaque-campeao small{color:#e4d3ef}
+            .meta-hero{padding:36px;border:1px solid #b23aff;border-radius:18px;background:linear-gradient(110deg,#1b0d2b,#0c0718);box-shadow:0 0 30px #9227bb22}
+            .meta-hero h1{font-size:clamp(32px,5vw,54px);color:#fff;margin:10px 0}.meta-hero p,.meta-nota{color:#dfcbe9}
+            .meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0}
+            .meta-nota{padding:14px 18px;border-left:3px solid #ce4cff;background:#1b1027}
+            .resultados-busca{display:grid;gap:10px}.resultado-busca{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #8139a9;border-radius:10px;background:#1b1028;color:#fff;text-decoration:none}.resultado-busca span:last-child{margin-left:auto;color:#df78ff}
+            @media(max-width:1100px){.brand{min-width:185px}.brand img{width:64px;height:64px}.top-nav{gap:2px}.top-nav a{padding:10px 5px}.header-search{flex-basis:190px}}
+            @media(max-width:850px){.site-header{min-height:78px;flex-wrap:wrap;gap:8px}.brand{min-width:0;flex:1}.brand img{width:58px;height:58px}.top-nav{order:4;flex:1 0 100%;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.top-nav::-webkit-scrollbar{display:none}.top-nav a{padding:8px 11px}.header-search{flex:1 1 180px}.menu-toggle{display:flex;position:static;transform:none;order:5;width:38px;height:38px}.header-account{order:3;width:38px;height:38px;flex-basis:38px}.home-hero{grid-template-columns:minmax(180px,.8fr) minmax(0,1.2fr);min-height:360px}.hero-mascote img{width:min(100%,260px)}.inicio-atalhos{grid-template-columns:repeat(3,minmax(0,1fr))}.destaques-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}
+            @media(max-width:560px){main{width:calc(100% - 24px)}.site-header{padding:7px 10px}.brand img{width:48px;height:48px}.brand b{font-size:15px}.brand strong{font-size:21px}.header-search{order:2;flex-basis:100%;max-width:none}.header-account{order:3}.menu-toggle{order:4}.top-nav{order:5}.top-nav a{font-size:12px}.home-hero{grid-template-columns:1fr;gap:0;padding:18px 14px 28px;text-align:center;background-position:60% center}.hero-mascote img{width:min(72vw,250px)}.hero-copy{padding:0 4px}.hero-coroa{font-size:42px}.hero-overline{font-size:34px}.hero-copy h1{font-size:58px;letter-spacing:-2px}.hero-copy h2{font-size:19px}.hero-copy p{font-size:15px}.hero-acoes{justify-content:center}.hero-cta{min-height:48px;padding:10px 13px;font-size:13px;flex:1 1 145px}.inicio-atalhos{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:18px 0 24px}.atalho-jogo{min-height:94px;padding:10px;gap:9px}.atalho-icone{flex-basis:42px;width:42px;height:42px;font-size:25px}.atalho-texto b{font-size:13px}.atalho-texto small{font-size:10px}.destaques-grade{gap:9px}.destaque-campeao{min-height:140px}.destaque-campeao span{left:10px;bottom:9px}.destaque-campeao b{font-size:16px}.secao-titulo h2{font-size:21px}.meta-grid{grid-template-columns:1fr}.meta-hero{padding:20px}}
+
         </style>
     </head>
     <body>
-        <header>
-            <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false">
-                <span></span><span></span><span></span>
-            </button>
-            <h1>LEAGUE OF DESGRAÇA 😈</h1>
-            <p>O campo de batalha começa aqui!</p>
+        <header class="site-header">
+            <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
+            <a class="brand" href="/"><img src="/static/logo-poro.svg" alt=""><span><b>LEAGUE OF</b><strong>DESGRAÇA</strong></span></a>
+            <nav class="top-nav" aria-label="Navegação principal">
+                <a href="/">⌂ <span>Início</span></a><a href="/campeoes">♜ <span>Campeões</span></a><a href="/builds">⚔ <span>Builds</span></a><a href="/itens">▱ <span>Itens</span></a><a href="/jogadores">🏆 <span>Jogadores</span></a><a href="/meta">▥ <span>Meta</span></a>
+            </nav>
+            <form class="header-search" action="/buscar" method="get" role="search"><span>⌕</span><input type="search" name="q" placeholder="Buscar campeão, build, item..." aria-label="Buscar no site"><button type="submit">↗</button></form>
+            <a class="header-account" href="{{ '/perfil' if logado else '/login' }}" aria-label="{{ 'Meu perfil' if logado else 'Entrar' }}">♙</a>
         </header>
         <div class="menu-overlay" id="menuOverlay"></div>
         <aside class="menu-drawer" id="menuDrawer" aria-label="Menu principal" aria-hidden="true">
@@ -1107,63 +1329,63 @@ def pagina(titulo, conteudo):
                 {% endif %}
             </div>
         </aside>
-        <nav>
-            <a href="/">INÍCIO</a>
-            <a href="/jogadores">JOGADORES</a>
-            <a href="/campeoes">CAMPEÕES</a>
-            <a href="/itens">ITENS</a>
-            <a href="/builds">BUILDS</a>
-            <a href="/desenvolvedor/login">DESENVOLVEDOR</a>
-            {% if logado %}
-                <a href="/perfil">MEU PERFIL</a>
-                <a href="/vincular-email">VINCULAR E-MAIL</a>
-                <a href="/sair">SAIR</a>
-            {% else %}
-                <a href="/login">LOGIN</a>
-                <a href="/cadastro">CADASTRO</a>
-            {% endif %}
+        <nav class="legacy-nav" aria-label="Links adicionais">
+            <a href="/">INÍCIO</a><a href="/jogadores">JOGADORES</a><a href="/campeoes">CAMPEÕES</a><a href="/itens">ITENS</a><a href="/builds">BUILDS</a><a href="/meta">META</a><a href="/desenvolvedor/login">DESENVOLVEDOR</a>
+            {% if logado %}<a href="/perfil">MEU PERFIL</a><a href="/vincular-email">VINCULAR E-MAIL</a><a href="/sair">SAIR</a>{% else %}<a href="/login">LOGIN</a><a href="/cadastro">CADASTRO</a>{% endif %}
         </nav>
         <main>{{ conteudo|safe }}</main>
         <button class="poro-botao" id="poroAbrir" type="button" aria-label="Conversar com o PORO" aria-expanded="false">
             <svg class="poro-avatar-svg" viewBox="0 0 120 120" role="img" aria-label="Mascote PORO">
-                <defs>
-                    <radialGradient id="poroPelagem" cx="38%" cy="25%" r="78%"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#f4fbff"/><stop offset="1" stop-color="#c8e6f5"/></radialGradient>
-                    <linearGradient id="poroChifre" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5d8"/><stop offset="1" stop-color="#c9a978"/></linearGradient>
-                </defs>
-                <path d="M31 39 C20 29 17 17 24 13 C31 9 40 21 45 28 Q60 23 75 29 C82 20 91 10 98 15 C105 21 98 34 91 42 Q103 55 98 75 C94 96 79 106 60 107 C39 108 22 98 18 79 C14 62 20 49 31 39Z" fill="url(#poroPelagem)" stroke="#a8cddd" stroke-width="2.5"/>
-                <path d="M31 38 C22 28 20 19 25 17 C31 15 38 27 42 33" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
-                <path d="M79 33 C85 25 93 17 97 20 C101 24 95 34 88 41" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
-                <path d="M25 49 Q18 43 16 52 Q14 60 22 64 M95 50 Q103 44 105 53 Q106 61 98 65" fill="none" stroke="#e6f5fc" stroke-width="6" stroke-linecap="round"/>
-                <ellipse cx="43" cy="59" rx="9" ry="12" fill="#fff"/><ellipse cx="77" cy="59" rx="9" ry="12" fill="#fff"/>
-                <ellipse cx="45" cy="61" rx="5.5" ry="8" fill="#55a9d7"/><ellipse cx="75" cy="61" rx="5.5" ry="8" fill="#55a9d7"/>
-                <ellipse cx="46" cy="62" rx="2.8" ry="5" fill="#172c45"/><ellipse cx="74" cy="62" rx="2.8" ry="5" fill="#172c45"/>
-                <circle cx="47" cy="57" r="2.2" fill="#fff"/><circle cx="76" cy="57" r="2.2" fill="#fff"/>
-                <ellipse cx="30" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/><ellipse cx="90" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/>
-                <path d="M54 76 Q60 70 66 76 Q64 82 60 82 Q56 81 54 76Z" fill="#e99aaa"/>
-                <path d="M53 84 Q60 91 68 83 Q69 91 62 95 Q55 94 53 84Z" fill="#e97891" stroke="#c95d78" stroke-width="1.3"/>
-                <path d="M39 96 Q60 102 81 96" fill="none" stroke="#d8edf7" stroke-width="2" stroke-linecap="round"/>
-                <path d="M33 43 l-4 3 M86 43 l4 3 M27 70 l-4 1 M93 70 l4 1" stroke="#d5eaf5" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="60" cy="60" r="57" fill="#24103f" stroke="#b84cff" stroke-width="3"/>
+                <circle cx="60" cy="60" r="51" fill="none" stroke="#6edcff" stroke-width="1.5" opacity=".8"/>
+                <path d="M30 39 C17 29 17 13 25 11 C34 9 42 23 46 31 Q60 25 74 31 C80 22 91 10 99 15 C106 21 100 35 90 43 Q104 57 99 78 C95 99 78 109 59 108 C38 108 21 97 17 78 C13 60 19 47 30 39Z" fill="#fff" stroke="#d9eaff" stroke-width="2.5"/>
+                <path d="M29 38 C20 28 18 17 24 14 C31 11 39 25 43 34 Q34 31 29 38Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
+                <path d="M77 34 C83 24 94 14 99 19 C103 24 94 36 88 42 Q84 35 77 34Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
+                <path d="M25 45 Q15 39 13 51 Q12 62 23 66 M95 45 Q106 39 108 51 Q109 62 98 66" fill="none" stroke="#f4fbff" stroke-width="7" stroke-linecap="round"/>
+                <path d="M32 38 Q38 29 45 34 M75 34 Q84 28 90 38" fill="none" stroke="#eaf7ff" stroke-width="4" stroke-linecap="round"/>
+                <ellipse cx="43" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
+                <ellipse cx="77" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
+                <ellipse cx="45" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
+                <ellipse cx="75" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
+                <ellipse cx="46" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
+                <ellipse cx="74" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
+                <circle cx="48" cy="56" r="2.8" fill="#fff"/>
+                <circle cx="77" cy="56" r="2.8" fill="#fff"/>
+                <ellipse cx="29" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
+                <ellipse cx="91" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
+                <path d="M51 76 Q60 68 69 76 Q66 84 60 84 Q54 84 51 76Z" fill="#6b3445"/>
+                <path d="M54 82 Q60 83 67 81 Q75 89 68 99 Q60 106 53 97 Q48 90 54 82Z" fill="#ff668f" stroke="#dc4775" stroke-width="1.5"/>
+                <path d="M57 86 Q62 88 68 85" fill="none" stroke="#ffc1d3" stroke-width="2" stroke-linecap="round"/>
+                <path d="M36 98 Q60 108 84 98" fill="none" stroke="#e7f5ff" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M20 83 l-5 3 M100 83 l5 3 M35 27 l-3 -5 M85 26 l4 -5" stroke="#bdeaff" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M60 7 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1Z" fill="#ffd66e" stroke="#fff0b2" stroke-width="1"/>
             </svg><span class="poro-ponto"></span>
         </button>
         <section class="poro-painel" id="poroPainel" aria-label="Assistente PORO" aria-hidden="true">
-            <div class="poro-topo"><span class="poro-mini"><svg class="poro-avatar-svg" viewBox="0 0 120 120" aria-hidden="true">
-                <defs>
-                    <radialGradient id="poroPelagem" cx="38%" cy="25%" r="78%"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#f4fbff"/><stop offset="1" stop-color="#c8e6f5"/></radialGradient>
-                    <linearGradient id="poroChifre" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5d8"/><stop offset="1" stop-color="#c9a978"/></linearGradient>
-                </defs>
-                <path d="M31 39 C20 29 17 17 24 13 C31 9 40 21 45 28 Q60 23 75 29 C82 20 91 10 98 15 C105 21 98 34 91 42 Q103 55 98 75 C94 96 79 106 60 107 C39 108 22 98 18 79 C14 62 20 49 31 39Z" fill="url(#poroPelagem)" stroke="#a8cddd" stroke-width="2.5"/>
-                <path d="M31 38 C22 28 20 19 25 17 C31 15 38 27 42 33" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
-                <path d="M79 33 C85 25 93 17 97 20 C101 24 95 34 88 41" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
-                <path d="M25 49 Q18 43 16 52 Q14 60 22 64 M95 50 Q103 44 105 53 Q106 61 98 65" fill="none" stroke="#e6f5fc" stroke-width="6" stroke-linecap="round"/>
-                <ellipse cx="43" cy="59" rx="9" ry="12" fill="#fff"/><ellipse cx="77" cy="59" rx="9" ry="12" fill="#fff"/>
-                <ellipse cx="45" cy="61" rx="5.5" ry="8" fill="#55a9d7"/><ellipse cx="75" cy="61" rx="5.5" ry="8" fill="#55a9d7"/>
-                <ellipse cx="46" cy="62" rx="2.8" ry="5" fill="#172c45"/><ellipse cx="74" cy="62" rx="2.8" ry="5" fill="#172c45"/>
-                <circle cx="47" cy="57" r="2.2" fill="#fff"/><circle cx="76" cy="57" r="2.2" fill="#fff"/>
-                <ellipse cx="30" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/><ellipse cx="90" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/>
-                <path d="M54 76 Q60 70 66 76 Q64 82 60 82 Q56 81 54 76Z" fill="#e99aaa"/>
-                <path d="M53 84 Q60 91 68 83 Q69 91 62 95 Q55 94 53 84Z" fill="#e97891" stroke="#c95d78" stroke-width="1.3"/>
-                <path d="M39 96 Q60 102 81 96" fill="none" stroke="#d8edf7" stroke-width="2" stroke-linecap="round"/>
-                <path d="M33 43 l-4 3 M86 43 l4 3 M27 70 l-4 1 M93 70 l4 1" stroke="#d5eaf5" stroke-width="2" stroke-linecap="round"/>
+            <div class="poro-topo"><span class="poro-mini"><svg class="poro-avatar-svg" viewBox="0 0 120 120" role="img" aria-label="Mascote PORO">
+                <circle cx="60" cy="60" r="57" fill="#24103f" stroke="#b84cff" stroke-width="3"/>
+                <circle cx="60" cy="60" r="51" fill="none" stroke="#6edcff" stroke-width="1.5" opacity=".8"/>
+                <path d="M30 39 C17 29 17 13 25 11 C34 9 42 23 46 31 Q60 25 74 31 C80 22 91 10 99 15 C106 21 100 35 90 43 Q104 57 99 78 C95 99 78 109 59 108 C38 108 21 97 17 78 C13 60 19 47 30 39Z" fill="#fff" stroke="#d9eaff" stroke-width="2.5"/>
+                <path d="M29 38 C20 28 18 17 24 14 C31 11 39 25 43 34 Q34 31 29 38Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
+                <path d="M77 34 C83 24 94 14 99 19 C103 24 94 36 88 42 Q84 35 77 34Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
+                <path d="M25 45 Q15 39 13 51 Q12 62 23 66 M95 45 Q106 39 108 51 Q109 62 98 66" fill="none" stroke="#f4fbff" stroke-width="7" stroke-linecap="round"/>
+                <path d="M32 38 Q38 29 45 34 M75 34 Q84 28 90 38" fill="none" stroke="#eaf7ff" stroke-width="4" stroke-linecap="round"/>
+                <ellipse cx="43" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
+                <ellipse cx="77" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
+                <ellipse cx="45" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
+                <ellipse cx="75" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
+                <ellipse cx="46" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
+                <ellipse cx="74" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
+                <circle cx="48" cy="56" r="2.8" fill="#fff"/>
+                <circle cx="77" cy="56" r="2.8" fill="#fff"/>
+                <ellipse cx="29" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
+                <ellipse cx="91" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
+                <path d="M51 76 Q60 68 69 76 Q66 84 60 84 Q54 84 51 76Z" fill="#6b3445"/>
+                <path d="M54 82 Q60 83 67 81 Q75 89 68 99 Q60 106 53 97 Q48 90 54 82Z" fill="#ff668f" stroke="#dc4775" stroke-width="1.5"/>
+                <path d="M57 86 Q62 88 68 85" fill="none" stroke="#ffc1d3" stroke-width="2" stroke-linecap="round"/>
+                <path d="M36 98 Q60 108 84 98" fill="none" stroke="#e7f5ff" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M20 83 l-5 3 M100 83 l5 3 M35 27 l-3 -5 M85 26 l4 -5" stroke="#bdeaff" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M60 7 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1Z" fill="#ffd66e" stroke="#fff0b2" stroke-width="1"/>
             </svg></span>
                 <div class="poro-titulo"><strong>PORO</strong><small>Seu companheiro no Rift</small></div><button class="poro-fechar" id="poroFechar" type="button" aria-label="Fechar PORO">✕</button>
             </div>
