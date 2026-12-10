@@ -1828,7 +1828,6 @@ def perfil_campeao(nome):
               "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/" + chave + ".png")
     alvo = normalizar_nome_campeao(nome)
     slug = slug_campeao(nome)
-    url_build = "https://wrmeta.net/pt-br/champions/" + slug + "/build/"
 
     papeis = {
         "top": "Barão", "jungle": "Selva", "mid": "Meio",
@@ -2001,7 +2000,7 @@ def perfil_campeao(nome):
             <p><b>Taxa de banimento:</b> frequência com que o campeão é banido.</p>
             <p class="campeao-nota">As estatísticas são do servidor chinês, no ranque Diamante+, e podem diferir bastante do meta brasileiro.</p>
         </section>
-        <p class="campeao-fontes">Fontes: Tencent / base pública de estatísticas Wild Rift e WR-META. O League Of Desgraça não é afiliado à Riot Games.</p>
+        <p class="campeao-fontes">Fontes de consulta de builds: Wild Rift Tools, Rift Nexus Brasil, WildRiftFire e RiftGG. As páginas originais são abertas para conferência. O League Of Desgraça não é afiliado à Riot Games.</p>
     </div>
     <style>
     .campeao-skill-card {{ display:flex; align-items:flex-start; gap:14px; padding:14px; margin:10px 0; background:rgba(18,12,28,.8); border:1px solid #5b3a70; border-radius:12px; }}
@@ -2212,10 +2211,7 @@ Lágrima da Deusa|400|Magia
 Anel da Revelação|300|Magia
 """.strip().splitlines()
 
-# IDs dos ícones individuais confirmados nas fichas de cada item do WRMeta.
-ICONE_ITENS = {('Capuz da Morte de Rabadon', 3400): 2145, ('Gume do Infinito', 3400): 2245, ('Força da Trindade', 3333): 2244, ('Ampulheta de Zhonya', 3300): 2386, ('Dança da Morte', 3300): 2257, ('Lembranças do Lorde Dominik', 3300): 2278, ('Ruptor Divino', 3300): 2272, ('Anjo Guardião', 3200): 2259, ('Armadura Sangrenta do Suserano', 3200): 2378, ('Duplaguarda de Amaranto', 3200): 2362, ('Sedenta por Sangue', 3200): 2243, ('Sinal de Sterak', 3200): 2350, ('Aurora e Crepúsculo', 3100): 2185, ('Cimitarra Mercurial', 3100): 2297, ('Criafendas', 3100): 2168, ('Espada do Rei Destruído', 3100): 2242, ('Força do Vendaval', 3100): 2296, ('Hemodrenário', 3100): 2294, ('Lança de Shojin', 3100): 2281, ('Orbe do Infinito', 3100): 2158, ('Quebracascos', 3100): 2375, ('Quebrapassos', 3100): 2293, ('Rancor de Serylda', 3100): 2269, ('A Coletora', 3000): 2280, ('Abraço de Seraph', 3000): 2154, ('Arco-escudo Imortal', 3000): 2279, ('Cajado do Arcanjo', 3000): 2142, ('Cajado do Vazio', 3000): 2144, ('Chuva de Canivete', 3000): 2288, ('Colhedor de Essência', 3000): 2267, ('Crepúsculo de Draktharr', 3000): 2256, ('Criptoflora', 3000): 2187, ('Cutelo Negro', 3000): 2289, ('Desespero Eterno', 3000): 2803, ('Flechatroz de Yun Tal', 3000): 2238, ('Hexoplaca Experimental', 3000): 2806, ('Hidra Titânica', 3000): 2367, ('Ímpeto Cósmico', 3000): 2167, ('Lâmina da Fúria de Guinsoo', 3000): 2291, ('Lembrete Mortal', 3000): 2249, ('Limiar da Noite', 3000): 2161, ('Mandíbula de Malmortius', 3000): 2246, ('Manopla dos Glacinatas', 3000): 2150, ('Terminus', 3000): 2285, ('Tormento de Liandry', 3000): 2141, ('Véu da Banshee', 3000): 2186, ('Céu Dividido', 2900): 2287, ("Dente de Na'Shor", 2900): 2151, ('Eclipse', 2900): 2286, ('Égide de Fogo Solar', 2900): 2341, ('Faca de Statikk', 2900): 2240, ('Hexótica C44', 2900): 2237, ('Lâmina Fantasma de Youmuu', 2900): 2255, ('Maldição Sanguessuga', 2900): 2963, ('Manamune', 2900): 2262, ('Mata-Cráquens', 2900): 2292, ('Muramana', 2900): 2263, ('Placa Gargolítica', 2900): 2383, ('Armadura de Espinhos', 2850): 2348, ('Armadura de Warmog', 2850): 2344, ('Ápice da Tempestade', 2800): 2701, ('Coração de Aço', 2800): 2366, ('Couraça do Defunto', 2800): 2346, ('Eco de Luden', 2800): 2148, ('Força da Natureza', 2800): 2358, ('Limite da Razão', 2800): 2266, ('Perdição de Lich', 2800): 2143, ('Presa da Serpente', 2800): 2274, ('Presságio de Randuin', 2800): 2345, ('Resplendor Vazio', 2800): 2183, ('Rookern Lamúrico', 2800): 2373, ('Serrespada Quimiopunk', 2800): 2252, ('Tocha de Chamas Negras', 2800): 2804, ('Cetro de Cristal de Rylai', 2700): 2146, ('Foco do Horizonte', 2700): 2172, ('Malevolência', 2700): 2180, ('Manto da Aurora', 2700): 2361, ('Adagas Rápidas Navori', 2650): 2271, ('Canhão Fumegante', 2650): 2250, ('Dançarina Fantasma', 2650): 2260, ('Dardos de Caça-Demônios', 2650): 2239, ('Explocinturão Hextec', 2650): 2385, ('Furacão de Runaan', 2650): 2251, ('Virtude Radiante', 2650): 2377, ('Aproximação Invernal', 2600): 2355, ('Bastão das Eras', 2600): 2147, ('Fimbulwinter', 2600): 2356, ('Mandato Imperial', 2600): 2163, ('Redenção', 2600): 2179, ('Tridente da Oceânide', 2600): 2170, ('Coração Congelado', 2550): 2357, ('Manto da Meia-noite', 2550): 2363, ('Morellonomicon', 2550): 2149, ('Bênção de Mikael', 2500): 2387, ('Eco Harmônico', 2500): 2155, ('Hino Bélico de Shurelya', 2500): 2381, ('Medalhão dos Solari de Ferro', 2500): 2380, ('Juramento do Cavaleiro', 2450): 2379, ('Redenção', 2450): 2611, ('Armadilha de Yordle', 2400): 2374, ('Cajado Aquafluxo', 2400): 2160, ('Convergência de Zeke', 2400): 2372, ('Diadema de Canções', 2400): 2119, ('Ecos de Helia', 2400): 2188, ('Máscara Abissal', 2400): 2704, ('Tiara Sussurrante', 2400): 2118, ('Turíbulo Ardente', 2400): 2352, ('Armorcrusher Boots', 2200): 2418, ('Esmagadores Acorrentados', 2200): 2413, ('Grevas Bélicas', 2200): 2412, ('Mobilização Blindada', 2200): 2414, ('Sapatos Enfeitiçados', 2200): 2417, ('Immortal Treads', 2000): 2416, ('Lucidez Escarlate', 2000): 2415, ('Bastião da Montanha', 500): 2165, ('Foice da Névoa Negra', 500): 2164, ('Ladrão de Almas de Mejai', 1800): 2171, ('Barreira Verdejante', 1600): 2140, ('Espada G. p. C.', 1500): 2224, ('Armaguarda da Caçadora', 1400): 2130, ('Bastão Desnecessariamente Grande', 1400): 2124, ('Zelo', 1400): 2222, ('Aljava Vespertina', 1300): 2233, ('Máscara Assustadora', 1300): 2123, ('Boots of Dynamism', 1200): 2410, ('Botas de Mana', 1200): 2409, ('Botas Galvanizadas de Aço', 1200): 2406, ('Brasa de Bami', 1200): 2307, ('Capítulo Perdido', 1200): 2127, ('Cetro Vampírico', 1200): 2221, ('Grevas do Berserker', 1200): 2403, ('Hexdrinker', 1200): 2226, ('Machado Termestre', 1200): 2210, ('Martelo de Guerra de Caulfield', 1200): 2207, ('Passos de Mercúrio', 1200): 2405, ('Punho de Jaurim', 1200): 2326, ('Último Sussurro', 1200): 2225, ('Alternador Hextec', 1100): 2136, ('Bandana de Mercúrio', 1100): 2295, ('Capuz do Espectro', 1100): 2324, ('Catalisador das Eras', 1100): 2126, ('Carapaça do Vigia', 1050): 2323, ('Ametista do Vazio', 1000): 2129, ('Botas Ionianas da Lucidez', 1000): 2407, ('Cinto do Gigante', 1000): 2322, ('Colete Espinhoso', 1000): 2325, ('Fago', 1000): 2227, ('Gema Ardente', 1000): 2306, ('Gluttonous Greaves', 1000): 2408, ('Proteção Glacial', 1000): 2128, ('Punhal Serrilhado', 1000): 2209, ('Cintilação Etérea', 950): 2105, ('Arco Recurvo', 900): 2206, ('Capa Negatron', 900): 2309, ('Cinzas do Destino', 900): 2138, ('Códex Demoníaco', 900): 2108, ('Cota de Malha', 900): 2305, ('Couraça Lunar Alada', 900): 2327, ('Espelho de Bandópolis', 900): 2189, ('Orbe do Oblívio', 900): 2153, ('Chamado do Carrasco', 800): 2229, ('Estilhaço de Kircheis', 800): 2231, ('Fulgor', 800): 2122, ('Picareta', 800): 2235, ('Varinha Explosiva', 800): 2125, ('Ídolo Proibido', 700): 2120, ('Couraça de Pano', 500): 2301, ('Cristal de Rubi', 500): 2302, ('Escudo Relicário', 500): 2107, ('Espada Longa', 500): 2201, ('Foice Espectral', 500): 2111, ('Luvas da Pancadaria', 500): 2202, ('Manto Anula-Magia', 500): 2304, ('Tomo Amplificador', 500): 2104, ('Adaga', 400): 2204, ('Botas da Velocidade', 400): 2601, ('Lágrima da Deusa', 400): 2121, ('Anel da Revelação', 300): 2113}
-
-
+# Ícones externos removidos: usamos fallback local para não depender de fontes de terceiros.
 def descricao_item(nome, categoria):
     nome_lower = nome.lower()
 
@@ -2289,9 +2285,9 @@ def itens():
             nome_html = escape(nome)
             categoria_html = escape(categoria)
             descricao = escape(descricao_item(nome, categoria))
-            id_icone = ICONE_ITENS.get((nome, preco))
+            id_icone = None
             imagem_item = (
-                f'<img class="item-imagem" src="https://wrmeta.net/icons/items/{id_icone}.webp" '
+                f'<img class="item-imagem" src="/icons/items/{id_icone}.webp" '
                 f'alt="Ícone de {nome_html}" loading="lazy" '
                 f'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'inline\';">'
                 if id_icone else ''
@@ -2349,10 +2345,8 @@ def itens():
         {secoes if secoes else '<p class="itens-vazio">Nenhum item encontrado. Tente outra pesquisa ou categoria.</p>'}
 
         <div class="itens-fonte">
-            Fonte de consulta: <a href="https://wrmeta.net/pt-br/items/"
-            target="_blank" rel="noopener">WRMeta — catálogo de itens</a>.
-            Consulte também <a href="https://wildrifttools.com/items/"
-            target="_blank" rel="noopener">Wild Rift Tools</a>.
+            Catálogo interno de referência. Confira preços e efeitos no cliente do jogo
+            e consulte as notas oficiais do patch antes de usar uma configuração.
         </div>
     </div>
 
@@ -2420,164 +2414,68 @@ def itens():
 # BUILDS DOS CAMPEOES
 @app.route("/builds")
 def builds():
-    campeao_solicitado = request.args.get("campeao", "").strip()
-    if campeao_solicitado and campeao_solicitado.casefold() != "amumu":
-        nome_seguro = escape(campeao_solicitado[:50])
-        conteudo_indisponivel = f"""
-        <div class="card">
-            <h2>BUILDS DE {nome_seguro.upper()}</h2>
-            <p>Ainda não há uma recomendação de build cadastrada internamente para este campeão.</p>
-            <p>Não vamos inventar itens, runas ou estatísticas. Esta página será preenchida quando houver dados verificáveis para comparar as builds dos jogadores.</p>
-            <a class="botao" href="/campeao/{quote(campeao_solicitado)}">VOLTAR AO CAMPEÃO</a>
-            <a class="botao" href="/builds">VER BUILDS DISPONÍVEIS</a>
-        </div>
-        """
-        return pagina("Builds — " + str(nome_seguro), conteudo_indisponivel)
+    campeao_solicitado = request.args.get("campeao", "").strip()[:50]
+    nome = campeao_solicitado or "Todos os campeões"
+    nome_html = escape(nome)
+    slug = slug_campeao(campeao_solicitado) if campeao_solicitado else ""
 
-    # Imagens oficiais do Wild Rift/Riot e ícones de itens do WRMeta.
-    # Se um host externo falhar, o cartão continua legível com o nome do item.
-    conteudo = """
+    # As fontes são abertas diretamente para consulta; não copiamos nem raspamos
+    # automaticamente builds, textos ou estatísticas de terceiros.
+    links = [
+        ("Wild Rift Tools", "https://wildrifttools.com/guides/",
+         "Guias revisados, builds por função, runas, combos e posicionamento."),
+        ("Rift Nexus Brasil", "https://riftnexusbrasil.com.br/builds",
+         "Builds em português e estatísticas identificadas como servidor chinês."),
+        ("WildRiftFire", "https://www.wildriftfire.com/",
+         "Guias de campeões e estatísticas de desempenho."),
+        ("RiftGG", "https://www.riftgg.app/pt-br/champions" + ("/" + slug if slug else ""),
+         "Guias, loadouts e builds compartilhadas pela comunidade."),
+        ("JunglerGG", "https://jungler.gg/wild-rift/champion-stats/",
+         "Estatísticas de vitória, escolha e banimento por campeão.")
+    ]
+    cards = "".join(
+        '<article class="build-fonte-card"><h3>' + escape(titulo) +
+        '</h3><p>' + escape(descricao) +
+        '</p><a class="build-fonte-link" href="' + escape(url) +
+        '" target="_blank" rel="noopener noreferrer">CONSULTAR FONTE ↗</a></article>'
+        for titulo, url, descricao in links
+    )
+    retorno = (
+        '<a class="botao" href="/campeao/' + quote(campeao_solicitado) +
+        '">VOLTAR AO CAMPEÃO</a>' if campeao_solicitado else
+        '<a class="botao" href="/campeoes">EXPLORAR CAMPEÕES</a>'
+    )
+    conteudo = f"""
     <div class="build-container">
         <h2>BUILDS WILD RIFT 😈</h2>
-        <p>Build de referência para Amumu na selva — Patch 7.3g.</p>
-
-        <div class="build-campeao">
-            <img class="build-campeao-img"
-                 src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data/6f8bd0e7450c89235ab6ae05c79b09e2bbc8d253-1280x720.jpg?fm=webp&q=70&w=1280"
-                 alt="Arte oficial de Amumu no Wild Rift"
-                 loading="lazy"
-                 onerror="this.style.display='none'">
-            <h2>AMUMU</h2>
-            <h3>SELVA — TANQUE / INICIAÇÃO</h3>
-            <p>Build comunitária consultada no WRMeta. Adapte a ordem dos itens à composição inimiga.</p>
-            <p class="build-nota">Esta é a build de referência atualmente cadastrada no site. A comparação automática das três builds mais usadas por jogadores ainda precisa de uma fonte de dados integrada e validada.</p>
+        <p>Consulta de builds e estratégias {('para ' + str(nome_html)) if campeao_solicitado else 'por campeão e rota'}.</p>
+        <div class="build-aviso">
+            As fontes abaixo são independentes. Confira o patch, a rota, o elo e a região
+            antes de comparar recomendações. Estatísticas do servidor chinês não representam
+            automaticamente o servidor brasileiro.
         </div>
-
-        <div class="build-secao">
-            <h3>⚔️ ITENS PRINCIPAIS</h3>
-            <div class="build-lista">
-                <div class="build-item">
-                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2348.webp"
-                         alt="Ícone de Armadura de Espinhos" loading="lazy"
-                         onerror="this.style.display='none'">
-                    <b>Armadura de Espinhos</b>
-                    <small>Armadura e resposta contra campeões que dependem de ataques básicos.</small>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2373.webp"
-                         alt="Ícone de Rookern Lamúrico" loading="lazy"
-                         onerror="this.style.display='none'">
-                    <b>Rookern Lamúrico</b>
-                    <small>Vida e proteção contra dano mágico.</small>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2345.webp"
-                         alt="Ícone de Presságio de Randuin" loading="lazy"
-                         onerror="this.style.display='none'">
-                    <b>Presságio de Randuin</b>
-                    <small>Resistência para enfrentar dano físico e acertos críticos.</small>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img" src="https://wrmeta.net/icons/items/2405.webp"
-                         alt="Ícone de Passos de Mercúrio" loading="lazy"
-                         onerror="this.style.display='none'">
-                    <b>Passos de Mercúrio</b>
-                    <small>Resistência mágica e tenacidade.</small>
-                </div>
-            </div>
-            <p class="build-nota">Alternativas vistas na fonte: Resplendor Vazio, Duplaguarda de Amaranto e Virtude Radiante. Escolha conforme o dano e a composição adversária.</p>
-        </div>
-
-        <div class="build-secao">
-            <h3>🔮 RUNAS</h3>
-            <div class="build-lista">
-                <div class="build-runa"><b>Suserano do Gelo</b><small>Runa principal da configuração consultada.</small></div>
-                <div class="build-runa"><b>Coragem do Colosso</b><small>Opção de resistência para lutas próximas.</small></div>
-                <div class="build-runa"><b>Segundo Vento</b><small>Sustentação durante a fase de rotas.</small></div>
-                <div class="build-runa"><b>Crescimento Excessivo</b><small>Escalonamento de resistência.</small></div>
-                <div class="build-runa"><b>Caçador Incansável</b><small>Runa secundária da configuração anterior.</small></div>
-            </div>
-            <p class="build-nota">Os nomes e efeitos das runas podem mudar entre atualizações. Confira a seleção vigente no guia de origem antes de entrar na partida.</p>
-        </div>
-
-        <div class="build-secao">
-            <h3>✨ FEITIÇOS DE INVOCADOR</h3>
-            <div class="build-lista">
-                <div class="build-item">
-                    <img class="build-icone-img"
-                         src="https://wrmeta.net/icons/spells/81090101.webp"
-                         alt="Ícone do feitiço Flash" loading="lazy"
-                         onerror="this.style.display='none'">
-                    <b>Flash</b>
-                    <small>Reposicionamento e iniciação.</small>
-                </div>
-                <div class="build-item">
-                    <img class="build-icone-img"
-                         src="https://wrmeta.net/icons/spells/81110101.webp"
-                         alt="Ícone do feitiço Golpear" loading="lazy"
-                         onerror="this.style.display='none'">
-                    <b>Golpear</b>
-                    <small>Feitiço essencial para a função de selva.</small>
-                </div>
-            </div>
-        </div>
-
-        <div class="build-secao">
-            <h3>📈 HABILIDADES DO AMUMU</h3>
-            <div class="build-habilidades">
-                <div class="build-habilidade">
-                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/72c747828b9206739fe60fb4653341df0ab3df12-96x96.jpg"
-                         alt="Ícone oficial da habilidade Lançar Bandagens" loading="lazy">
-                    <span><b>Q — Lançar Bandagens</b><small>Alcance inimigos e inicie o combate.</small></span>
-                </div>
-                <div class="build-habilidade">
-                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/01fccf6c11aee0d7b5a4602fd3c2c6ed5591ab62-96x96.jpg"
-                         alt="Ícone oficial da habilidade Desespero" loading="lazy">
-                    <span><b>W — Desespero</b><small>Dano contínuo contra inimigos próximos.</small></span>
-                </div>
-                <div class="build-habilidade">
-                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/38640333263d6002d9b1911ec7eda5f742e3ea33-96x96.jpg"
-                         alt="Ícone oficial da habilidade Chilique" loading="lazy">
-                    <span><b>E — Chilique</b><small>Reduz dano físico recebido e causa dano em área.</small></span>
-                </div>
-                <div class="build-habilidade">
-                    <img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/7a597597108f944a0001191562201d85e31e895c-96x96.jpg"
-                         alt="Ícone oficial da ultimate Maldição da Múmia Triste" loading="lazy">
-                    <span><b>R — A Maldição da Múmia Triste</b><small>Prende e atordoa inimigos ao redor.</small></span>
-                </div>
-            </div>
-            <p class="build-nota">Ordem sugerida: priorize E para limpar a selva, evolua Q em seguida e aumente R sempre que estiver disponível. Ajuste conforme a partida.</p>
-        </div>
-
-        <div class="build-secao">
-            <h3>💡 DICA DE JOGO</h3>
-            <p>Procure iniciar lutas quando sua equipe puder acompanhar. A ultimate de Amumu é especialmente forte contra grupos de inimigos próximos.</p>
-        </div>
-
-        <p class="build-aviso">Build de referência comunitária. Itens, runas e prioridades podem variar conforme o patch e a composição inimiga.</p>
-        <p class="build-fontes">Arte do campeão e habilidades: Riot Games. Ícones de itens e feitiços: WRMeta.</p>
+        <div class="build-fontes-grade">{cards}</div>
+        {retorno}
+        <p class="build-nota">O League Of Desgraça não copia automaticamente o conteúdo dessas páginas.
+        As recomendações próprias serão exibidas aqui quando houver dados verificáveis e
+        autorização para reutilização.</p>
+        <p class="build-fontes">Patch oficial:
+            <a href="https://wildrift.leagueoflegends.com/en-gb/news/game-updates/wild-rift-patch-notes-7-3g/"
+            target="_blank" rel="noopener noreferrer">Notas do patch 7.3g — Riot Games</a>.
+        </p>
     </div>
-
     <style>
-        .build-container { color:white; max-width:900px; margin:auto; }
-        .build-campeao { border:2px solid black; border-radius:15px; padding:22px; margin:20px 0; background:rgba(45,12,75,.75); text-align:center; }
-        .build-campeao-img { display:block; width:100%; max-width:520px; max-height:250px; object-fit:cover; object-position:center 35%; margin:0 auto 16px; border-radius:12px; border:2px solid #111; }
-        .build-fonte-link { display:inline-block; color:white; background:#050505; border:2px solid #000; border-radius:8px; padding:10px 14px; text-decoration:none; font-weight:bold; }
-        .build-secao { border:2px solid black; border-radius:12px; padding:18px; margin:18px 0; background:rgba(35,10,55,.75); }
-        .build-secao h3 { color:white; margin-top:0; }
-        .build-lista { display:flex; flex-wrap:wrap; gap:12px; }
-        .build-item { background:#24152f; border:2px solid black; border-radius:10px; padding:12px; flex:1 1 145px; min-width:0; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
-        .build-icone-img { width:76px; height:76px; object-fit:contain; border-radius:10px; background:#100b16; }
-        .build-item small,.build-runa small { color:#e7d5ff; font-size:12px; line-height:1.4; }
-        .build-runa { background:#24152f; border:2px solid black; border-radius:10px; padding:14px; flex:1 1 145px; display:flex; flex-direction:column; gap:7px; }
-        .build-habilidade { display:flex; align-items:center; gap:12px; background:#24152f; border:2px solid black; border-radius:8px; padding:10px; margin:8px 0; min-height:76px; }
-        .build-habilidade img { width:64px; height:64px; object-fit:cover; border-radius:8px; flex-shrink:0; background:#170925; }
-        .build-habilidade span { display:flex; flex-direction:column; gap:5px; }
-        .build-habilidade small,.build-nota { color:#e7d5ff; font-size:12px; line-height:1.45; }
-        .build-aviso,.build-fontes { color:#ddd; font-size:12px; text-align:center; }
+        .build-container {{ color:white; max-width:900px; margin:auto; }}
+        .build-aviso {{ padding:14px; margin:16px 0; border:2px solid #000; border-radius:12px; background:rgba(45,12,75,.78); line-height:1.5; }}
+        .build-fontes-grade {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:18px 0; }}
+        .build-fonte-card {{ padding:16px; border:2px solid #000; border-radius:12px; background:rgba(35,10,55,.82); }}
+        .build-fonte-card h3 {{ margin-top:0; color:#f0d8ff; }}
+        .build-fonte-card p,.build-nota,.build-fontes {{ color:#e7d5ff; font-size:13px; line-height:1.5; }}
+        .build-fonte-link {{ display:inline-block; margin-top:8px; color:white; background:#050505; border:2px solid #000; border-radius:8px; padding:10px 14px; text-decoration:none; font-weight:bold; }}
+        .build-fontes a {{ color:#f0d8ff; }}
     </style>
     """
-    return pagina("Builds", conteudo)
+    return pagina("Builds — " + str(nome_html), conteudo)
 
 
 # O endereço antigo do chat global leva à página inicial, onde o PORO fica disponível.
