@@ -226,19 +226,19 @@ def criar_banco():
          "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
          "Flash|Incendiar", "Q > E > W",
          "Montagem editorial para lutas prolongadas e duelos. A fonte indica a situação de uso: enfrentar dois ou mais duelistas.",
-         "WildRiftCore", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
+         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
         ("Aatrox", "Barão", "Contra tanques — penetração e shred",
          "Céu Dividido|Cutelo Negro|Ruptor Divino|Dança da Morte|Eclipse|Botas Galvanizadas de Aço",
          "Runas situacionais: mantenha a página recomendada do campeão e adapte contra a composição adversária.",
          "Flash|Incendiar", "Q > E > W",
          "Montagem editorial anti-resistência para partidas contra dois ou mais tanques. A fonte não publica uma taxa de vitória específica desta configuração.",
-         "WildRiftCore", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
+         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
         ("Aatrox", "Barão", "Sustain — briga prolongada",
          "Céu Dividido|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
          "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
          "Flash|Incendiar", "Q > E > W",
          "Variação de sustain indicada pela fonte para lutas prolongadas. Os feitiços comuns são apresentados separadamente como referência estatística.",
-         "WildRiftCore", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07")
+         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07")
     ]
     for build in builds_aatrox:
         banco.execute("""
@@ -1904,9 +1904,10 @@ def renderizar_builds_externas(campeao):
             '</div><p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
             ' · Dados da fonte: ' + str(escape(data_fonte)) +
-            ' · Guia editorial; não representa taxa de vitória individual desta build.</p>'
+            ' · Guia editorial; não representa taxa de vitória individual desta build. Feitiços comuns consultados separadamente no SeeMeta (Diamante+, servidor chinês, 8/12/2026).</p>'
             '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
             '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
+            '<a class="campeao-build-fonte" href="https://seemeta.com/en/wild-rift/champions/aatrox" target="_blank" rel="noopener noreferrer">VER DADOS DE FEITIÇOS NO SEEMETA ↗</a>'
             '</article>'
         )
     return (
@@ -2507,6 +2508,7 @@ ITEM_ICONES = {
     "Força da Trindade": "trinity-force",
     "Ampulheta de Zhonya": "stasis-enchant",
     "Dança da Morte": "deaths-dance",
+    "Botas Galvanizadas de Aço": "plated-steelcaps",
     "Lembranças do Lorde Dominik": "lord-dominiks-regards",
     "Ruptor Divino": "divine-sunderer",
     "Anjo Guardião": "guardian-angel",
