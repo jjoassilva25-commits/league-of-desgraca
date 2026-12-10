@@ -1065,7 +1065,6 @@ def pagina(titulo, conteudo):
                 <a href="/campeoes">⚔ CAMPEÕES</a>
                 <a href="/itens">✦ ITENS</a>
                 <a href="/builds">♜ BUILDS</a>
-                <a href="/chat">☷ CHAT GLOBAL</a>
                 <a href="/desenvolvedor/login">♛ DESENVOLVEDOR</a>
                 {% if logado %}
                     <a href="/perfil">◉ MEU PERFIL</a>
@@ -1083,7 +1082,6 @@ def pagina(titulo, conteudo):
             <a href="/campeoes">CAMPEÕES</a>
             <a href="/itens">ITENS</a>
             <a href="/builds">BUILDS</a>
-            <a href="/chat">CHAT GLOBAL</a>
             <a href="/desenvolvedor/login">DESENVOLVEDOR</a>
             {% if logado %}
                 <a href="/perfil">MEU PERFIL</a>
@@ -2285,148 +2283,10 @@ def builds():
     return pagina("Builds", conteudo)
 
 
-# CHAT GLOBAL
-# ==========================================================
-
+# O endereço antigo do chat global leva à página inicial, onde o PORO fica disponível.
 @app.route("/chat")
-def chat():
-    if "usuario" not in session:
-        return redirect("/login")
-
-    conteudo = """
-    <div class="card">
-        <h2>💬 CHAT GLOBAL</h2>
-        <p>Converse com os jogadores da comunidade em tempo real.</p>
-        <div id="chat-mensagens" style="
-            height:360px; overflow-y:auto; padding:12px;
-            background:#090711; border:1px solid #8545c9;
-            border-radius:10px; margin:15px 0;">
-            Carregando mensagens...
-        </div>
-        <form id="chat-form">
-            <input id="chat-texto" maxlength="500"
-                   placeholder="Escreva sua mensagem..." required>
-            <button type="submit">ENVIAR</button>
-        </form>
-        <p id="chat-status" style="color:#c38aff;"></p>
-    </div>
-
-    <script>
-    const caixaChat = document.getElementById("chat-mensagens");
-    const formularioChat = document.getElementById("chat-form");
-    const campoChat = document.getElementById("chat-texto");
-    const statusChat = document.getElementById("chat-status");
-    let ultimoIdChat = 0;
-
-    async function carregarChat() {
-        try {
-            const resposta = await fetch("/api/chat");
-            if (!resposta.ok) throw new Error("Falha ao carregar");
-            const mensagens = await resposta.json();
-            const estavaNoFim =
-                caixaChat.scrollTop + caixaChat.clientHeight >=
-                caixaChat.scrollHeight - 40;
-
-            caixaChat.replaceChildren();
-            if (mensagens.length === 0) {
-                caixaChat.textContent = "Ainda não há mensagens. Seja o primeiro!";
-            }
-
-            for (const item of mensagens) {
-                const linha = document.createElement("div");
-                linha.style.cssText =
-                    "padding:8px 4px;border-bottom:1px solid #39234f;";
-                const cabecalho = document.createElement("strong");
-                cabecalho.style.color = "#c38aff";
-                cabecalho.textContent = item.usuario + " · " + item.hora;
-                const texto = document.createElement("div");
-                texto.style.whiteSpace = "pre-wrap";
-                texto.textContent = item.mensagem;
-                linha.append(cabecalho, texto);
-                caixaChat.appendChild(linha);
-            }
-
-            if (estavaNoFim || mensagens.some(m => m.id > ultimoIdChat)) {
-                caixaChat.scrollTop = caixaChat.scrollHeight;
-            }
-            if (mensagens.length) {
-                ultimoIdChat = mensagens[mensagens.length - 1].id;
-            }
-        } catch (erro) {
-            caixaChat.textContent = "Não foi possível carregar o chat.";
-        }
-    }
-
-    formularioChat.addEventListener("submit", async function(evento) {
-        evento.preventDefault();
-        const mensagem = campoChat.value.trim();
-        if (!mensagem) return;
-        statusChat.textContent = "Enviando...";
-        try {
-            const resposta = await fetch("/api/chat", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content
-                },
-                body: JSON.stringify({mensagem: mensagem})
-            });
-            const dados = await resposta.json();
-            if (!resposta.ok) throw new Error(dados.erro || "Erro ao enviar");
-            campoChat.value = "";
-            statusChat.textContent = "";
-            await carregarChat();
-        } catch (erro) {
-            statusChat.textContent = erro.message;
-        }
-    });
-
-    carregarChat();
-    setInterval(carregarChat, 2500);
-    </script>
-    """
-    return pagina("Chat Global", conteudo)
-
-
-@app.route("/api/chat", methods=["GET", "POST"])
-def api_chat():
-    if "usuario" not in session:
-        return jsonify({"erro": "Faça login para usar o chat."}), 401
-
-    banco = conectar()
-
-    if request.method == "POST":
-        dados = request.get_json(silent=True) or {}
-        mensagem = str(dados.get("mensagem", "")).strip()
-        if not mensagem:
-            banco.close()
-            return jsonify({"erro": "Digite uma mensagem."}), 400
-        if len(mensagem) > 500:
-            banco.close()
-            return jsonify({"erro": "A mensagem pode ter no máximo 500 caracteres."}), 400
-
-        banco.execute(
-            "INSERT INTO mensagens_chat (usuario, mensagem) VALUES (?, ?)",
-            (session["usuario"], mensagem)
-        )
-        banco.commit()
-
-    linhas = banco.execute("""
-        SELECT id, usuario, mensagem,
-               strftime('%H:%M', criada_em)
-        FROM mensagens_chat
-        ORDER BY id DESC
-        LIMIT 100
-    """).fetchall()
-    banco.close()
-
-    linhas.reverse()
-    return jsonify([
-        {"id": item[0], "usuario": item[1],
-         "mensagem": item[2], "hora": item[3]}
-        for item in linhas
-    ])
-
+def chat_substituido():
+    return redirect("/")
 
 
 # PORO — ASSISTENTE INTELIGENTE
@@ -2552,9 +2412,6 @@ def painel_desenvolvedor():
         SELECT id, usuario, nick, elo, vitorias, derrotas
         FROM jogadores ORDER BY id DESC
     """).fetchall()
-    total_mensagens = banco.execute(
-        "SELECT COUNT(*) FROM mensagens_chat"
-    ).fetchone()[0]
     total_visitas = banco.execute("""
         SELECT COUNT(*) FROM eventos_site
         WHERE criado_em >= datetime('now', '-7 days', 'localtime')
@@ -2589,8 +2446,8 @@ def painel_desenvolvedor():
         <p>Páginas diferentes acessadas: <b>{rotas_visitadas}</b></p>
         <p>Respostas com erro (HTTP 4xx/5xx): <b>{total_erros}</b></p>
         <p>Contas cadastradas: <b>{len(lista)}</b></p>
-        <p>Mensagens no chat: <b>{total_mensagens}</b></p>
-        <a class="botao" href="/chat">ABRIR CHAT GLOBAL</a>
+        <p>Assistente PORO: <b>integrado ao site</b></p>
+        <a class="botao" href="/">ABRIR SITE COM O PORO</a>
         <a class="botao" href="/desenvolvedor/sair">SAIR DO PAINEL</a>
     </div>
     <div class="card">
