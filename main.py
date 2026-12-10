@@ -57,21 +57,30 @@ def inserir_token_csrf(response):
             )
             response.set_data(html)
 
-    # Métricas de uso: ignora arquivos estáticos e rotas administrativas.
-    try:
-        if not request.path.startswith(("/static/", "/desenvolvedor")) and request.path != "/api/chat":
-            banco = conectar()
-            banco.execute(
+    # Telemetria é secundária: nunca deve segurar uma requisição do usuário.
+    # Antes, a gravação de métricas usava o mesmo timeout de 30s do banco e
+    # apagava registros antigos em TODA requisição. Sob acessos simultâneos,
+    # isso disputava o SQLite com cadastro/login e provocava database is locked
+    # e WORKER TIMEOUT no Gunicorn.
+    if not request.path.startswith(("/static/", "/desenvolvedor")) and request.path != "/api/chat":
+        banco_metricas = None
+        try:
+            banco_metricas = sqlite3.connect("jogadores.db", timeout=0.15)
+            banco_metricas.execute("PRAGMA busy_timeout = 150")
+            banco_metricas.execute(
                 "INSERT INTO eventos_site (rota, metodo, status) VALUES (?, ?, ?)",
                 (request.path[:180], request.method[:10], int(response.status_code))
             )
-            banco.execute(
-                "DELETE FROM eventos_site WHERE criado_em < datetime('now', '-30 days', 'localtime')"
-            )
-            banco.commit()
-            banco.close()
-    except Exception:
-        pass
+            banco_metricas.commit()
+        except sqlite3.OperationalError:
+            # Se o banco estiver ocupado, descarta somente a métrica.
+            # Cadastro, login e demais operações prioritárias continuam.
+            pass
+        except Exception:
+            pass
+        finally:
+            if banco_metricas is not None:
+                banco_metricas.close()
 
     return response
 
@@ -82,8 +91,10 @@ SMTP_SENHA_APP = os.environ.get("SMTP_SENHA_APP", "")
 
 # BANCO DE DADOS
 def conectar():
-    banco = sqlite3.connect("jogadores.db", timeout=30)
-    banco.execute("PRAGMA busy_timeout = 30000")
+    # Timeout moderado para operações reais do usuário. A telemetria usa
+    # conexão separada e curta para nunca bloquear o fluxo principal.
+    banco = sqlite3.connect("jogadores.db", timeout=5)
+    banco.execute("PRAGMA busy_timeout = 5000")
     banco.execute("PRAGMA synchronous = NORMAL")
     return banco
 
