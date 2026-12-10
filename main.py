@@ -656,24 +656,63 @@ def login():
 # ==========================================================
 
 def enviar_codigo_email(destinatario, codigo, assunto, finalidade):
-    """Envia um código temporário usando Gmail com senha de app."""
-    if (not SMTP_EMAIL or not SMTP_SENHA_APP
-            or SMTP_EMAIL == "SEU_GMAIL@gmail.com"
-            or SMTP_SENHA_APP == "SUA_NOVA_SENHA_DE_APP"):
-        raise RuntimeError("Configure SMTP_EMAIL e SMTP_SENHA_APP no início do main.py.")
-
-    mensagem = EmailMessage()
-    mensagem["Subject"] = assunto
-    mensagem["From"] = SMTP_EMAIL
-    mensagem["To"] = destinatario
-    mensagem.set_content(
+    """Envia códigos por API HTTPS (Resend) ou SMTP apenas quando explicitamente escolhido."""
+    texto = (
         f"Seu código para {finalidade} no League Of Desgraça é: {codigo}\n\n"
         "Este código expira em 10 minutos. Se você não solicitou isso, ignore este e-mail."
     )
+    resend_key = os.environ.get("RESEND_API_KEY", "").strip()
+    email_from = os.environ.get("EMAIL_FROM", "").strip()
 
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as servidor:
-        servidor.login(SMTP_EMAIL, SMTP_SENHA_APP)
-        servidor.send_message(mensagem)
+    # Render Free bloqueia SMTP de saída nas portas 25, 465 e 587.
+    # A API HTTPS do Resend funciona sem depender dessas portas.
+    if resend_key:
+        if not email_from:
+            raise RuntimeError("Configure EMAIL_FROM com um remetente verificado no provedor de e-mail.")
+        payload = json.dumps({
+            "from": email_from,
+            "to": [destinatario],
+            "subject": assunto,
+            "text": texto
+        }).encode("utf-8")
+        requisicao = Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": "Bearer " + resend_key,
+                "Content-Type": "application/json"
+            },
+            method="POST"
+        )
+        try:
+            with urlopen(requisicao, timeout=20) as resposta:
+                retorno = json.loads(resposta.read().decode("utf-8"))
+            if not isinstance(retorno, dict) or not retorno.get("id"):
+                raise RuntimeError("O provedor de e-mail não confirmou o envio.")
+            return retorno["id"]
+        except HTTPError as erro:
+            detalhe = erro.read().decode("utf-8", errors="replace")[:500]
+            raise RuntimeError("Falha no envio pelo provedor de e-mail (HTTP "
+                               + str(erro.code) + "): " + detalhe) from erro
+        except URLError as erro:
+            raise RuntimeError("Não foi possível conectar ao provedor de e-mail.") from erro
+
+    # SMTP fica disponível somente como alternativa explicitamente selecionada,
+    # por exemplo em ambiente local; não é adequado ao Render Free.
+    if os.environ.get("EMAIL_PROVIDER", "").strip().lower() == "smtp":
+        if not SMTP_EMAIL or not SMTP_SENHA_APP:
+            raise RuntimeError("Configure SMTP_EMAIL e SMTP_SENHA_APP para usar SMTP.")
+        mensagem = EmailMessage()
+        mensagem["Subject"] = assunto
+        mensagem["From"] = SMTP_EMAIL
+        mensagem["To"] = destinatario
+        mensagem.set_content(texto)
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as servidor:
+            servidor.login(SMTP_EMAIL, SMTP_SENHA_APP)
+            servidor.send_message(mensagem)
+        return "smtp-enviado"
+
+    raise RuntimeError("Configure RESEND_API_KEY e EMAIL_FROM no Render para habilitar e-mails.")
 
 
 def gerar_codigo():
@@ -1886,9 +1925,75 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         ]
 
     def url_icone_arquivo(nome):
-        # Special:FilePath do repositório de mídia da Wiki; evita redirects
-        # instáveis do domínio novo que deixavam os ícones em branco.
-        return "https://leagueoflegends.fandom.com/wiki/Special:FilePath/" + quote(nome)
+        arquivo = str(nome or "")
+        # Runas: usar os arquivos WebP do catálogo visual do Wild Rift Core.
+        # O redirect antigo da Wiki falhava em vários navegadores móveis.
+        if "rune" in arquivo.casefold():
+            nome_runa = re.sub(r"\s*\(Wild Rift\)\s*rune\.png$", "", arquivo, flags=re.I).strip()
+            arquivos_runa = {
+                "Conqueror": "Conqueror.webp",
+                "Demolish": "Demolish.webp",
+                "Overgrowth": "Overgrowth.webp",
+                "Perseverance": "Perseverance.webp",
+                "Electrocute": "Electrocute.webp",
+                "Transcendence": "Transcendence.webp",
+                "Scorch": "Scorch.webp",
+                "Bone Plating": "bone_plating.webp",
+                "Sudden Impact": "sudden_impact.webp",
+                "Coup de Grace": "coup_de_grace.webp",
+                "Giant Slayer": "giant_slayer.webp",
+                "Second Wind": "second_wind.webp",
+                "Fleet Footwork": "fleet_footwork.webp",
+                "Phase Rush": "phase_rush.webp",
+                "Grasp of the Undying": "grasp_of_the_undying.webp",
+                "Lethal Tempo": "lethal_tempo.webp",
+                "First Strike": "first_strike.webp",
+                "Font of Life": "font_of_life.webp",
+                "Courage of the Colossus": "courage_of_the_colossus.webp",
+                "Nullifying Orb": "nullifying_orb.webp",
+                "Shield Bash": "shield_bash.webp",
+                "Sweet Tooth": "sweet_tooth.webp",
+                "Nimbus Cloak": "nimbus_cloak.webp",
+                "Manaflow Band": "manaflow_band.webp",
+                "Ingenious Hunter": "ingenious_hunter.webp",
+                "Eyeball Collector": "eyeball_collector.webp",
+                "Absolute Focus": "absolute_focus.webp",
+                "Unshakeable": "unshakeable.webp",
+                "Last Stand": "last_stand.webp",
+                "Battle Zeal": "battle_zeal.webp",
+                "Hubris": "hubris.webp",
+                "Chain Assault": "chain_assault.webp",
+                "Zombie Ward": "zombie_ward.webp",
+                "Ice Overlord": "ice_overlord.webp",
+                "Legend- Haste": "legend_haste.webp",
+                "Legend- Alacrity": "legend_alacrity.webp",
+            }
+            arquivo_runa = arquivos_runa.get(nome_runa, nome_runa.lower().replace(" ", "_") + ".webp")
+            return "https://wildriftcore.com/assets/images/runes-local/" + quote(arquivo_runa)
+        # Feitiços de invocador: ícones estáveis de Data Dragon como fallback.
+        feitiços = {
+            "flash": "SummonerFlash",
+            "ignite": "SummonerDot",
+            "incendiar": "SummonerDot",
+            "ghost": "SummonerHaste",
+            "fantasma": "SummonerHaste",
+            "heal": "SummonerHeal",
+            "cura": "SummonerHeal",
+            "exhaust": "SummonerExhaust",
+            "exaustão": "SummonerExhaust",
+            "exaustao": "SummonerExhaust",
+            "barrier": "SummonerBarrier",
+            "barreira": "SummonerBarrier",
+            "cleanse": "SummonerBoost",
+            "purificar": "SummonerBoost",
+            "smite": "SummonerSmite",
+        }
+        nome_base = re.sub(r"\s*\(Wild Rift\).*?$", "", arquivo, flags=re.I).strip().casefold()
+        nome_base = re.sub(r"\.png$", "", nome_base, flags=re.I).strip()
+        spell = feitiços.get(nome_base)
+        if spell:
+            return "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/" + spell + ".png"
+        return "https://wiki.leagueoflegends.com/en-us/Special:Redirect/file/" + quote(arquivo)
 
     runas_wildrift = {
         "conquistador": "Conqueror (Wild Rift) rune.png",
