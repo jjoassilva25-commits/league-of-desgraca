@@ -57,21 +57,25 @@ def inserir_token_csrf(response):
             )
             response.set_data(html)
 
-    # Métricas de uso: ignora arquivos estáticos e rotas administrativas.
-    try:
-        if not request.path.startswith(("/static/", "/desenvolvedor")) and request.path != "/api/chat":
-            banco = conectar()
-            banco.execute(
+    # Telemetria é secundária: nunca deve segurar uma requisição do usuário.
+    # Use uma conexão curta e descarte somente a métrica se o SQLite estiver ocupado.
+    if not request.path.startswith(("/static/", "/desenvolvedor")) and request.path != "/api/chat":
+        banco_metricas = None
+        try:
+            banco_metricas = sqlite3.connect("jogadores.db", timeout=0.15)
+            banco_metricas.execute("PRAGMA busy_timeout = 150")
+            banco_metricas.execute(
                 "INSERT INTO eventos_site (rota, metodo, status) VALUES (?, ?, ?)",
                 (request.path[:180], request.method[:10], int(response.status_code))
             )
-            banco.execute(
-                "DELETE FROM eventos_site WHERE criado_em < datetime('now', '-30 days', 'localtime')"
-            )
-            banco.commit()
-            banco.close()
-    except Exception:
-        pass
+            banco_metricas.commit()
+        except sqlite3.OperationalError:
+            pass
+        except Exception:
+            pass
+        finally:
+            if banco_metricas is not None:
+                banco_metricas.close()
 
     return response
 
@@ -82,8 +86,9 @@ SMTP_SENHA_APP = os.environ.get("SMTP_SENHA_APP", "")
 
 # BANCO DE DADOS
 def conectar():
-    banco = sqlite3.connect("jogadores.db", timeout=30)
-    banco.execute("PRAGMA busy_timeout = 30000")
+    # Timeout moderado para operações reais do usuário; telemetria é separada.
+    banco = sqlite3.connect("jogadores.db", timeout=5)
+    banco.execute("PRAGMA busy_timeout = 5000")
     banco.execute("PRAGMA synchronous = NORMAL")
     return banco
 
@@ -1974,6 +1979,24 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         "faixa de fluxo de mana": "Manaflow Band (Wild Rift) rune.png",
         "cria-trilhas": "Pathfinder (Wild Rift) rune.png",
         "caça ardilosa": "Ingenious Hunter (Wild Rift) rune.png",
+        "coragem do colosso": "Courage of the Colossus (Wild Rift) rune.png",
+        "ice overlord": "Ice Overlord (Wild Rift) rune.png",
+        "unshakeable": "Unshakeable (Wild Rift) rune.png",
+        "inabalável": "Unshakeable (Wild Rift) rune.png",
+        "coup de grace": "Coup de Grace (Wild Rift) rune.png",
+        "golpe de misericórdia": "Coup de Grace (Wild Rift) rune.png",
+        "giant slayer": "Giant Slayer (Wild Rift) rune.png",
+        "exterminador de gigantes": "Giant Slayer (Wild Rift) rune.png",
+        "cut down": "Cut Down (Wild Rift) rune.png",
+        "last stand": "Last Stand (Wild Rift) rune.png",
+        "battle zeal": "Battle Zeal (Wild Rift) rune.png",
+        "legend: alacrity": "Legend- Alacrity (Wild Rift) rune.png",
+        "legend: tenacity": "Legend- Tenacity (Wild Rift) rune.png",
+        "legend: haste": "Legend- Haste (Wild Rift) rune.png",
+        "hubris": "Hubris (Wild Rift) rune.png",
+        "eyeball collection": "Eyeball Collector (Wild Rift) rune.png",
+        "coleção de globos oculares": "Eyeball Collector (Wild Rift) rune.png",
+        "absolute focus": "Absolute Focus (Wild Rift) rune.png",
     }
     feiticos_wildrift = {
         "flash": "Flash (Wild Rift).png",
@@ -2000,8 +2023,21 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
     campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
     habilidades = habilidades_wildrift.get(campeao_chave, {})
     secoes = []
+    fallback_aatrox = {
+        "runa": ["Conquistador", "Coragem do Colosso", "Ventos Revigorantes", "Perseverança", "Impacto Repentino"],
+        "feitico": ["Flash", "Incendiar"],
+    }
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
         partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
+        if tipo in fallback_aatrox and campeao_chave == "aatrox":
+            catalogo = runas_wildrift if tipo == "runa" else feiticos_wildrift
+            reconhecidos = []
+            for parte in partes:
+                chave_parte = unicodedata.normalize("NFKD", parte).encode("ascii", "ignore").decode().casefold().strip()
+                if any(unicodedata.normalize("NFKD", chave).encode("ascii", "ignore").decode().casefold().strip() == chave_parte for chave in catalogo):
+                    reconhecidos.append(parte)
+            if not reconhecidos:
+                partes = fallback_aatrox[tipo]
         # Se a fonte não entregou runas/feitiços válidos, mostrar um aviso
         # compacto em vez de criar um cartão com a frase inteira.
         if not partes:
@@ -2019,10 +2055,19 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         for nome in partes:
             nome_chave = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().casefold()
             arquivo = None
+            def normalizar_chave(valor):
+                return unicodedata.normalize("NFKD", str(valor)).encode("ascii", "ignore").decode().casefold().strip()
+
             if tipo == "runa":
-                arquivo = runas_wildrift.get(nome_chave)
+                arquivo = next((imagem for chave, imagem in runas_wildrift.items()
+                                if normalizar_chave(chave) == nome_chave), None)
+                if not arquivo:
+                    continue
             elif tipo == "feitico":
-                arquivo = feiticos_wildrift.get(nome_chave)
+                arquivo = next((imagem for chave, imagem in feiticos_wildrift.items()
+                                if normalizar_chave(chave) == nome_chave), None)
+                if not arquivo:
+                    continue
             elif tipo == "habilidade":
                 arquivo = habilidades.get(nome.upper())
             if arquivo:
@@ -2042,8 +2087,16 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                 '<div class="campeao-build-detalhe-item">' + imagem + fallback +
                 '<b>' + str(escape(nome)) + '</b></div>'
             )
-        secoes.append('<div class="campeao-build-detalhe-grupo"><small>' + titulo +
-                      '</small><div class="campeao-build-detalhe-lista">' + blocos + '</div></div>')
+        if blocos:
+            secoes.append('<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                          '</small><div class="campeao-build-detalhe-lista">' + blocos + '</div></div>')
+        elif tipo != "habilidade":
+            secoes.append(
+                '<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                '</small><div class="campeao-build-detalhe-lista">'
+                '<span class="campeao-build-detalhe-indisponivel">Dados não identificados na fonte</span>'
+                '</div></div>'
+            )
     return '<div class="campeao-build-detalhes-visuais">' + ''.join(secoes) + '</div>'
 
 
