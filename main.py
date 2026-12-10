@@ -1956,10 +1956,27 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         for nome in partes:
             nome_chave = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().casefold()
             arquivo = None
+            # Só aceita nomes completos presentes no catálogo. Isso impede que
+            # fragmentos de observações editoriais virem cartões de runas/feitiços.
+            def normalizar_chave(valor):
+                return unicodedata.normalize("NFKD", str(valor)).encode("ascii", "ignore").decode().casefold().strip()
+
             if tipo == "runa":
-                arquivo = runas_wildrift.get(nome_chave)
+                arquivo = next(
+                    (imagem for chave, imagem in runas_wildrift.items()
+                     if normalizar_chave(chave) == nome_chave),
+                    None
+                )
+                if not arquivo:
+                    continue
             elif tipo == "feitico":
-                arquivo = feiticos_wildrift.get(nome_chave)
+                arquivo = next(
+                    (imagem for chave, imagem in feiticos_wildrift.items()
+                     if normalizar_chave(chave) == nome_chave),
+                    None
+                )
+                if not arquivo:
+                    continue
             elif tipo == "habilidade":
                 arquivo = habilidades.get(nome.upper())
             if arquivo:
