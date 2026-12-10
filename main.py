@@ -850,7 +850,18 @@ def pagina(titulo, conteudo):
             body.menu-aberto .menu-overlay { opacity:1; visibility:visible; }
             body.menu-aberto .menu-drawer { transform:translateX(0); }
             .menu-topo { display:flex; align-items:center; gap:13px; padding:8px 4px 20px; border-bottom:1px solid rgba(120,155,255,.24); }
-            .menu-topo img { width:68px; height:68px; object-fit:cover; border-radius:50%; border:2px solid #57cfff; box-shadow:0 0 20px rgba(53,200,255,.28); }
+            .menu-banner {
+                position:relative; flex:1; min-width:0; min-height:92px; overflow:hidden;
+                display:flex; align-items:flex-end; padding:12px 14px;
+                border:1px solid rgba(87,207,255,.7); border-radius:11px;
+                background:
+                    linear-gradient(90deg,rgba(5,10,24,.94),rgba(5,10,24,.35) 72%),
+                    url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Yasuo_0.jpg") center 28%/cover;
+                box-shadow:0 0 20px rgba(53,200,255,.16), inset 0 0 24px rgba(0,0,0,.25);
+            }
+            .menu-banner strong { position:relative; z-index:1; color:#fff; font-size:13px; letter-spacing:1.2px; text-shadow:0 2px 8px #000; }
+            .menu-banner small { display:block; color:#b9eaff; font-size:10px; letter-spacing:1px; margin-top:2px; }
+            @media(max-width:380px) { .menu-banner { min-height:78px; padding:9px; } }
             .menu-topo strong { display:block; font-size:16px; letter-spacing:1px; }
             .menu-topo small { color:#aebee5; }
             .menu-fechar { margin-left:auto; min-width:38px; width:38px; padding:4px; }
@@ -1054,8 +1065,9 @@ def pagina(titulo, conteudo):
         <div class="menu-overlay" id="menuOverlay"></div>
         <aside class="menu-drawer" id="menuDrawer" aria-label="Menu principal" aria-hidden="true">
             <div class="menu-topo">
-                <img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/Yasuo.png" alt="Yasuo" loading="lazy">
-                <div><strong>LEAGUE OF DESGRAÇA</strong><small>Central de batalha</small></div>
+                <div class="menu-banner" role="img" aria-label="Banner de Yasuo, campeão de League of Legends">
+                    <div><strong>LEAGUE OF DESGRAÇA</strong><small>CENTRAL DE BATALHA</small></div>
+                </div>
                 <button class="menu-fechar" id="menuFechar" type="button" aria-label="Fechar menu">✕</button>
             </div>
             <div class="menu-links">
