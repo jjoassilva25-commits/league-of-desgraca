@@ -2021,7 +2021,6 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                     '<img class="campeao-build-detalhe-imagem" src="' +
                     str(escape(url_icone_arquivo(arquivo))) + '" alt="' +
                     str(escape(nome)) + '" loading="lazy" decoding="async" '
-                    'referrerpolicy="no-referrer" '
                     'onerror="this.onerror=null;this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
                 )
                 # O fallback nunca deve repetir o nome dentro do quadrado do ícone:
