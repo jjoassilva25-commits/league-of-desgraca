@@ -30,6 +30,19 @@ class BuildDetailsOriginalIconTests(unittest.TestCase):
         self.assertLess(html.index("Darkin%20Blade"), html.index("Umbral%20Dash"))
         self.assertLess(html.index("Umbral%20Dash"), html.index("Infernal%20Chains"))
 
+    def test_editorial_runas_note_does_not_become_a_huge_icon_tile(self):
+        html = main.renderizar_detalhes_build(
+            "Runas situacionais: mantenha a página recomendada do campeão e adapte contra a composição adversária.",
+            "Flash|Incendiar",
+            "Q > E > W",
+            "Aatrox",
+        )
+        self.assertIn("Dados não identificados na fonte", html)
+        self.assertNotIn("Runas situacionais:", html)
+        self.assertNotIn("mantenha a página recomendada", html)
+        self.assertIn("Flash", html)
+        self.assertIn("Incendiar", html)
+
     def test_unknown_names_are_escaped_and_do_not_create_fake_asset_urls(self):
         html = main.renderizar_detalhes_build("<script>alert(1)</script>", "", "", "Unknown")
         self.assertNotIn("<script>", html)
