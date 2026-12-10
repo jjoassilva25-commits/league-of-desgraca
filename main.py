@@ -1852,7 +1852,19 @@ def carregar_estatisticas_campeoes():
 def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
     """Renderiza ícones reais de Wild Rift para runas, feitiços e habilidades."""
     def tokens(valor):
-        return [parte.strip() for parte in re.split(r"[|,;]", str(valor or "")) if parte.strip()]
+        # Algumas fontes gravam uma observação editorial no campo de runas.
+        # Não transformar frases inteiras em "ícones" gigantes.
+        partes = [
+            parte.strip(" \\t\\r\\n•-–—")
+            for parte in re.split(r"[|,;\\n]+", str(valor or ""))
+        ]
+        ignorar = ("situacional", "mantenha a página", "adapte contra",
+                   "composição adversária", "recomendad", "não informado")
+        return [
+            parte for parte in partes
+            if parte and len(parte) <= 42
+            and not any(palavra in parte.casefold() for palavra in ignorar)
+        ]
 
     def url_icone_arquivo(nome):
         return "https://wiki.leagueoflegends.com/en-us/Special:Redirect/file/" + quote(nome)
@@ -1919,8 +1931,19 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
     secoes = []
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
         partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
+        # Se a fonte não entregou runas/feitiços válidos, mostrar um aviso
+        # compacto em vez de criar um cartão com a frase inteira.
         if not partes:
-            partes = ["Não informado"]
+            if tipo == "habilidade":
+                partes = []
+            else:
+                secoes.append(
+                    '<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                    '</small><div class="campeao-build-detalhe-lista">'
+                    '<span class="campeao-build-detalhe-indisponivel">Dados não identificados na fonte</span>'
+                    '</div></div>'
+                )
+                continue
         blocos = ""
         for nome in partes:
             nome_chave = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().casefold()
@@ -1940,8 +1963,10 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                 )
                 fallback = '<span class="campeao-build-detalhe-fallback" style="display:none">' + str(escape(nome)) + '</span>'
             else:
+                # Para nomes desconhecidos, não inventar uma imagem nem ampliar
+                # o cartão com texto longo. O nome continua legível abaixo.
                 imagem = ""
-                fallback = '<span class="campeao-build-detalhe-fallback">' + str(escape(nome)) + '</span>'
+                fallback = '<span class="campeao-build-detalhe-fallback campeao-build-detalhe-sem-imagem">—</span>'
             blocos += (
                 '<div class="campeao-build-detalhe-item">' + imagem + fallback +
                 '<b>' + str(escape(nome)) + '</b></div>'
@@ -2384,7 +2409,9 @@ def perfil_campeao(nome):
     .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
     .campeao-build-detalhe-item {{ min-width:58px; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
     .campeao-build-detalhe-imagem {{ width:44px; height:44px; object-fit:contain; border-radius:7px; }}
-    .campeao-build-detalhe-fallback {{ min-width:44px; min-height:44px; display:grid; place-items:center; color:#e8c8ff; font-size:12px; font-weight:900; text-align:center; }}
+    .campeao-build-detalhe-fallback {{ width:44px; height:44px; display:grid; place-items:center; overflow:hidden; color:#e8c8ff; font-size:12px; font-weight:900; text-align:center; }}
+    .campeao-build-detalhe-sem-imagem {{ border:1px dashed #69417e; border-radius:7px; color:#8e789d; }}
+    .campeao-build-detalhe-indisponivel {{ display:inline-block; padding:7px 10px; border:1px dashed #69417e; border-radius:8px; color:#bba8ca; font-size:11px; }}
     .campeao-build-detalhe-icone {{ width:42px; height:42px; display:grid; place-items:center; border:1px solid #9e69c1; border-radius:9px; background:radial-gradient(circle at 35% 25%,#49305e,#171020 72%); font-size:23px; }}
     .campeao-build-detalhe-habilidade {{ color:#fff; font-size:20px; font-weight:1000; font-family:Arial,sans-serif; text-shadow:0 0 10px #d52cff; }}
     .campeao-build-detalhe-item b {{ color:#f4e9ff; font-size:10px; line-height:1.2; overflow-wrap:anywhere; }}
