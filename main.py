@@ -448,7 +448,7 @@ def inicio():
     """
     conteudo = f"""
     <section class="home-hero">
-        <div class="hero-mascote"><img src="/static/logo-poro.svg" alt="Poro mascote do League Of Desgraça"></div>
+        <div class="hero-mascote"><img src="/static/poro-league-desgraca.webp" alt="Poro mascote do League Of Desgraça"></div>
         <div class="hero-copy">
             <span class="hero-coroa">♛</span><span class="hero-overline">LEAGUE OF</span>
             <h1>DESGRAÇA</h1><h2>{saudacao}</h2>
@@ -986,7 +986,7 @@ def pagina(titulo, conteudo):
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="theme-color" content="#10051d">
         <title>{{ titulo }} - LEAGUE OF DESGRACA</title>
-        <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo-poro.svg') }}">
+        <link rel="icon" type="image/webp" href="{{ url_for('static', filename='poro-league-desgraca.webp') }}">
         <style>
             :root {
                 color-scheme: dark;
@@ -1256,7 +1256,7 @@ def pagina(titulo, conteudo):
             /* PORO — mascote e assistente flutuante */
             .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:76px;height:76px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #d98aff;background:radial-gradient(circle at 34% 22%,#fff 0,#f7eaff 48%,#6c2ba5 100%);box-shadow:0 9px 30px #0009,0 0 0 5px #c76bff25,0 0 28px #a52cff99;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite;transition:transform .2s,box-shadow .2s}
             .poro-botao:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 12px 34px #000a,0 0 0 7px #d98aff40,0 0 34px #b84cffcc}
-            .poro-avatar-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #416b8060)}
+            .poro-avatar-svg{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%;overflow:hidden;filter:drop-shadow(0 2px 2px #416b8060)}
             .poro-botao .poro-avatar-svg{width:68px;height:68px}.poro-ponto{position:absolute;right:1px;top:1px;width:13px;height:13px;border:2px solid #081020;border-radius:50%;background:#55e69b}
             @keyframes poro-flutuar{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
             .poro-painel{position:fixed;right:22px;bottom:112px;z-index:1001;width:min(380px,calc(100vw - 28px));height:min(560px,calc(100dvh - 140px));display:none;flex-direction:column;overflow:hidden;color:#f5f8ff;background:linear-gradient(155deg,#21143c,#090f20 78%);border:1px solid #c77bffad;border-radius:20px;box-shadow:0 18px 55px #000a,0 0 30px #a52cff33}
@@ -1334,7 +1334,7 @@ def pagina(titulo, conteudo):
     <body>
         <header class="site-header">
             <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
-            <a class="brand" href="/"><img src="/static/logo-poro.svg" alt=""><span><b>LEAGUE OF</b><strong>DESGRAÇA</strong></span></a>
+            <a class="brand" href="/"><img src="/static/poro-league-desgraca.webp" alt=""><span><b>LEAGUE OF</b><strong>DESGRAÇA</strong></span></a>
             <nav class="top-nav" aria-label="Navegação principal">
                 <a href="/" class="{{ 'ativo' if request.path == '/' else '' }}">⌂ <span>Início</span></a><a href="/campeoes" class="{{ 'ativo' if request.path == '/campeoes' or request.path.startswith('/campeao/') else '' }}">♜ <span>Campeões</span></a><a href="/builds" class="{{ 'ativo' if request.path == '/builds' else '' }}">⚔ <span>Builds</span></a><a href="/itens" class="{{ 'ativo' if request.path == '/itens' else '' }}">▱ <span>Itens</span></a><a href="/jogadores" class="{{ 'ativo' if request.path == '/jogadores' else '' }}">🏆 <span>Jogadores</span></a><a href="/meta" class="{{ 'ativo' if request.path == '/meta' else '' }}">▥ <span>Meta</span></a>
             </nav>
@@ -1375,58 +1375,10 @@ def pagina(titulo, conteudo):
         </nav>
         <main>{{ conteudo|safe }}</main>
         <button class="poro-botao" id="poroAbrir" type="button" aria-label="Conversar com o PORO" aria-expanded="false">
-            <svg class="poro-avatar-svg" viewBox="0 0 120 120" role="img" aria-label="Mascote PORO">
-                <circle cx="60" cy="60" r="57" fill="#24103f" stroke="#b84cff" stroke-width="3"/>
-                <circle cx="60" cy="60" r="51" fill="none" stroke="#6edcff" stroke-width="1.5" opacity=".8"/>
-                <path d="M30 39 C17 29 17 13 25 11 C34 9 42 23 46 31 Q60 25 74 31 C80 22 91 10 99 15 C106 21 100 35 90 43 Q104 57 99 78 C95 99 78 109 59 108 C38 108 21 97 17 78 C13 60 19 47 30 39Z" fill="#fff" stroke="#d9eaff" stroke-width="2.5"/>
-                <path d="M29 38 C20 28 18 17 24 14 C31 11 39 25 43 34 Q34 31 29 38Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M77 34 C83 24 94 14 99 19 C103 24 94 36 88 42 Q84 35 77 34Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M25 45 Q15 39 13 51 Q12 62 23 66 M95 45 Q106 39 108 51 Q109 62 98 66" fill="none" stroke="#f4fbff" stroke-width="7" stroke-linecap="round"/>
-                <path d="M32 38 Q38 29 45 34 M75 34 Q84 28 90 38" fill="none" stroke="#eaf7ff" stroke-width="4" stroke-linecap="round"/>
-                <ellipse cx="43" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="77" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="45" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="75" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="46" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <ellipse cx="74" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <circle cx="48" cy="56" r="2.8" fill="#fff"/>
-                <circle cx="77" cy="56" r="2.8" fill="#fff"/>
-                <ellipse cx="29" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <ellipse cx="91" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <path d="M51 76 Q60 68 69 76 Q66 84 60 84 Q54 84 51 76Z" fill="#6b3445"/>
-                <path d="M54 82 Q60 83 67 81 Q75 89 68 99 Q60 106 53 97 Q48 90 54 82Z" fill="#ff668f" stroke="#dc4775" stroke-width="1.5"/>
-                <path d="M57 86 Q62 88 68 85" fill="none" stroke="#ffc1d3" stroke-width="2" stroke-linecap="round"/>
-                <path d="M36 98 Q60 108 84 98" fill="none" stroke="#e7f5ff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M20 83 l-5 3 M100 83 l5 3 M35 27 l-3 -5 M85 26 l4 -5" stroke="#bdeaff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M60 7 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1Z" fill="#ffd66e" stroke="#fff0b2" stroke-width="1"/>
-            </svg><span class="poro-ponto"></span>
+            <img class="poro-avatar-svg" src="/static/poro-league-desgraca.webp" alt="Poro oficial do League Of Desgraça"><span class="poro-ponto"></span>
         </button>
         <section class="poro-painel" id="poroPainel" aria-label="Assistente PORO" aria-hidden="true">
-            <div class="poro-topo"><span class="poro-mini"><svg class="poro-avatar-svg" viewBox="0 0 120 120" role="img" aria-label="Mascote PORO">
-                <circle cx="60" cy="60" r="57" fill="#24103f" stroke="#b84cff" stroke-width="3"/>
-                <circle cx="60" cy="60" r="51" fill="none" stroke="#6edcff" stroke-width="1.5" opacity=".8"/>
-                <path d="M30 39 C17 29 17 13 25 11 C34 9 42 23 46 31 Q60 25 74 31 C80 22 91 10 99 15 C106 21 100 35 90 43 Q104 57 99 78 C95 99 78 109 59 108 C38 108 21 97 17 78 C13 60 19 47 30 39Z" fill="#fff" stroke="#d9eaff" stroke-width="2.5"/>
-                <path d="M29 38 C20 28 18 17 24 14 C31 11 39 25 43 34 Q34 31 29 38Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M77 34 C83 24 94 14 99 19 C103 24 94 36 88 42 Q84 35 77 34Z" fill="#d8b477" stroke="#fff0c8" stroke-width="2"/>
-                <path d="M25 45 Q15 39 13 51 Q12 62 23 66 M95 45 Q106 39 108 51 Q109 62 98 66" fill="none" stroke="#f4fbff" stroke-width="7" stroke-linecap="round"/>
-                <path d="M32 38 Q38 29 45 34 M75 34 Q84 28 90 38" fill="none" stroke="#eaf7ff" stroke-width="4" stroke-linecap="round"/>
-                <ellipse cx="43" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="77" cy="58" rx="11" ry="14" fill="#fff" stroke="#d8eaff" stroke-width="1"/>
-                <ellipse cx="45" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="75" cy="60" rx="6.5" ry="9" fill="#59bfe9"/>
-                <ellipse cx="46" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <ellipse cx="74" cy="61" rx="3.4" ry="5.5" fill="#14243c"/>
-                <circle cx="48" cy="56" r="2.8" fill="#fff"/>
-                <circle cx="77" cy="56" r="2.8" fill="#fff"/>
-                <ellipse cx="29" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <ellipse cx="91" cy="76" rx="8" ry="5" fill="#ffb8d0" opacity=".85"/>
-                <path d="M51 76 Q60 68 69 76 Q66 84 60 84 Q54 84 51 76Z" fill="#6b3445"/>
-                <path d="M54 82 Q60 83 67 81 Q75 89 68 99 Q60 106 53 97 Q48 90 54 82Z" fill="#ff668f" stroke="#dc4775" stroke-width="1.5"/>
-                <path d="M57 86 Q62 88 68 85" fill="none" stroke="#ffc1d3" stroke-width="2" stroke-linecap="round"/>
-                <path d="M36 98 Q60 108 84 98" fill="none" stroke="#e7f5ff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M20 83 l-5 3 M100 83 l5 3 M35 27 l-3 -5 M85 26 l4 -5" stroke="#bdeaff" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M60 7 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1Z" fill="#ffd66e" stroke="#fff0b2" stroke-width="1"/>
-            </svg></span>
+            <div class="poro-topo"><span class="poro-mini"><img class="poro-avatar-svg" src="/static/poro-league-desgraca.webp" alt="Poro oficial do League Of Desgraça"></span>
                 <div class="poro-titulo"><strong>PORO</strong><small>Seu companheiro no Rift</small></div><button class="poro-fechar" id="poroFechar" type="button" aria-label="Fechar PORO">✕</button>
             </div>
             <div class="poro-mensagens" id="poroMensagens" aria-live="polite"><div class="poro-msg bot">Oiii! 🐾 Eu sou o PORO. Posso ajudar com campeões, itens, runas e estratégias de Wild Rift!</div></div>
