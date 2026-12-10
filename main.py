@@ -200,6 +200,60 @@ def criar_banco():
         CREATE INDEX IF NOT EXISTS idx_builds_curadas_busca
         ON builds_curadas(campeao, rota, ativo, prioridade DESC)
     """)
+    # BUILDS EDITORIAIS EXTERNAS: dados separados das amostras estatísticas.
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS builds_externas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campeao TEXT NOT NULL,
+            rota TEXT NOT NULL,
+            titulo TEXT NOT NULL,
+            itens TEXT NOT NULL,
+            runas TEXT DEFAULT '',
+            feiticos TEXT DEFAULT '',
+            ordem_habilidades TEXT DEFAULT '',
+            observacao TEXT DEFAULT '',
+            fonte_nome TEXT NOT NULL,
+            fonte_url TEXT NOT NULL,
+            patch TEXT DEFAULT '',
+            data_fonte TEXT NOT NULL,
+            atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            UNIQUE(campeao, rota, titulo, fonte_url)
+        )
+    """)
+    builds_aatrox = [
+        ("Aatrox", "Barão", "Padrão — sustain e duelos",
+         "Eclipse|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
+         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
+         "Flash|Incendiar", "Q > E > W",
+         "Montagem editorial para lutas prolongadas e duelos. A fonte indica a situação de uso: enfrentar dois ou mais duelistas.",
+         "WildRiftCore", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
+        ("Aatrox", "Barão", "Contra tanques — penetração e shred",
+         "Céu Dividido|Cutelo Negro|Ruptor Divino|Dança da Morte|Eclipse|Botas Galvanizadas de Aço",
+         "Runas situacionais: mantenha a página recomendada do campeão e adapte contra a composição adversária.",
+         "Flash|Incendiar", "Q > E > W",
+         "Montagem editorial anti-resistência para partidas contra dois ou mais tanques. A fonte não publica uma taxa de vitória específica desta configuração.",
+         "WildRiftCore", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
+        ("Aatrox", "Barão", "Sustain — briga prolongada",
+         "Céu Dividido|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
+         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
+         "Flash|Incendiar", "Q > E > W",
+         "Variação de sustain indicada pela fonte para lutas prolongadas. Os feitiços comuns são apresentados separadamente como referência estatística.",
+         "WildRiftCore", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07")
+    ]
+    for build in builds_aatrox:
+        banco.execute("""
+            INSERT INTO builds_externas
+            (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
+             observacao, fonte_nome, fonte_url, patch, data_fonte)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(campeao, rota, titulo, fonte_url) DO UPDATE SET
+                itens=excluded.itens, runas=excluded.runas,
+                feiticos=excluded.feiticos,
+                ordem_habilidades=excluded.ordem_habilidades,
+                observacao=excluded.observacao, patch=excluded.patch,
+                data_fonte=excluded.data_fonte,
+                atualizado_em=datetime('now', 'localtime')
+        """, build)
 
     # VERIFICAR COLUNAS DOS JOGADORES
     colunas = {
@@ -1795,6 +1849,78 @@ def carregar_estatisticas_campeoes():
     return dados
 
 
+def renderizar_builds_externas(campeao):
+    """Exibe guias editoriais externos sem inventar estatísticas por build."""
+    banco = conectar()
+    try:
+        registros = banco.execute("""
+            SELECT rota, titulo, itens, runas, feiticos, ordem_habilidades,
+                   observacao, fonte_nome, fonte_url, patch, data_fonte
+            FROM builds_externas
+            WHERE campeao = ?
+            ORDER BY data_fonte DESC, titulo COLLATE NOCASE
+        """, (campeao,)).fetchall()
+    finally:
+        banco.close()
+    if not registros:
+        return ""
+
+    cards = ""
+    for posicao, registro in enumerate(registros[:3], 1):
+        (rota, titulo, itens, runas, feiticos, ordem, observacao,
+         fonte_nome, fonte_url, patch, data_fonte) = registro
+        blocos_itens = ""
+        nomes_itens = [x.strip() for x in itens.split("|") if x.strip()]
+        for indice, nome_item in enumerate(nomes_itens[:6], 1):
+            icone = ITEM_ICONES.get(nome_item)
+            url_icone = (
+                icone if isinstance(icone, str) and icone.startswith("https://")
+                else ("https://assets.riftgg.app/items/" + icone + ".webp" if icone else "")
+            )
+            imagem = (
+                '<img src="' + str(escape(url_icone)) + '" alt="' +
+                str(escape(nome_item)) + '" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                if url_icone else ""
+            )
+            blocos_itens += (
+                '<div class="campeao-build-item"><span class="campeao-build-item-numero">' +
+                str(indice) + '</span><div class="campeao-build-item-imagem">' + imagem +
+                '<span class="campeao-build-item-fallback" style="display:' +
+                ('none' if url_icone else 'grid') + '">⚔️</span></div><b>' +
+                str(escape(nome_item)) + '</b></div>'
+            )
+        cards += (
+            '<article class="campeao-build-card">'
+            '<div class="campeao-build-card-topo"><span>BUILD #' + str(posicao) +
+            ' · ' + str(escape(rota)) + '</span><span>PATCH ' +
+            str(escape(patch or "não informado")) + '</span></div>'
+            '<h3>' + str(escape(titulo)) + '</h3>'
+            '<p class="campeao-build-legenda">Itens na sequência sugerida · 5 itens + botas</p>'
+            '<div class="campeao-build-itens">' + blocos_itens + '</div>'
+            '<div class="campeao-build-detalhes">'
+            '<div><small>RUNAS</small><b>' + str(escape(runas or "Não especificadas pela fonte")) + '</b></div>'
+            '<div><small>FEITIÇOS</small><b>' + str(escape(feiticos or "Não especificados")) + '</b></div>'
+            '<div><small>HABILIDADES</small><b>' + str(escape(ordem or "Não informada")) + '</b></div>'
+            '</div><p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
+            '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
+            ' · Dados da fonte: ' + str(escape(data_fonte)) +
+            ' · Guia editorial; não representa taxa de vitória individual desta build.</p>'
+            '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+            '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
+            '</article>'
+        )
+    return (
+        '<section class="campeao-detalhe-secao campeao-builds">'
+        '<div class="campeao-builds-cabecalho"><div>'
+        '<span class="campeao-builds-selo">GUIAS EXTERNOS VERIFICADOS</span>'
+        '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
+        '<p>Montagens ilustrativas com itens, runas, feitiços e habilidades.</p>'
+        '</div></div>' + cards +
+        '<p class="campeao-nota">As montagens editoriais são identificadas separadamente das estatísticas de partidas. A recomendação deve ser adaptada à composição inimiga e à versão do jogo.</p>'
+        '</section>'
+    )
+
+
 def renderizar_builds_recomendadas(campeao):
     """Monta cards visuais com builds reais cadastradas e amostras válidas."""
     banco = conectar()
@@ -1838,6 +1964,9 @@ def renderizar_builds_recomendadas(campeao):
     classificadas.sort(key=lambda item: (item[0], item[1]), reverse=True)
 
     if not classificadas:
+        externas = renderizar_builds_externas(campeao)
+        if externas:
+            return externas
         return """
         <section class="campeao-detalhe-secao campeao-builds">
             <div class="campeao-builds-cabecalho">
