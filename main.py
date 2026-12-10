@@ -1284,7 +1284,7 @@ def pagina(titulo, conteudo):
             .brand strong{font-size:clamp(22px,2.5vw,34px);color:#d839ff;text-shadow:0 0 15px #b22cff66}
             .top-nav{display:flex;align-items:center;justify-content:center;gap:clamp(4px,.7vw,12px);flex:1;min-width:0;padding:0;background:transparent;border:0}
             .top-nav a{display:flex;align-items:center;gap:7px;padding:12px 8px;color:#f8efff;text-decoration:none;font-size:clamp(12px,1.15vw,16px);font-weight:800;white-space:nowrap;border:0;border-radius:0;background:transparent;letter-spacing:0}
-            .top-nav a:hover,.top-nav a:first-child{color:#f08aff;background:transparent;box-shadow:inset 0 -3px #d83bff;transform:none}
+            .top-nav a:hover,.top-nav a.ativo{color:#f08aff;background:transparent;box-shadow:inset 0 -3px #d83bff;transform:none}
             .header-search{display:flex;align-items:center;gap:7px;flex:0 1 260px;min-width:145px;margin:0;padding:5px 10px;border:1px solid #76608b;border-radius:24px;background:#120c1c}
             .header-search span{font-size:22px;color:#fff}
             .header-search input{min-width:0;margin:0;padding:6px 0;border:0;background:transparent;box-shadow:none;font-size:12px}
@@ -1336,7 +1336,7 @@ def pagina(titulo, conteudo):
             <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
             <a class="brand" href="/"><img src="/static/logo-poro.svg" alt=""><span><b>LEAGUE OF</b><strong>DESGRAÇA</strong></span></a>
             <nav class="top-nav" aria-label="Navegação principal">
-                <a href="/">⌂ <span>Início</span></a><a href="/campeoes">♜ <span>Campeões</span></a><a href="/builds">⚔ <span>Builds</span></a><a href="/itens">▱ <span>Itens</span></a><a href="/jogadores">🏆 <span>Jogadores</span></a><a href="/meta">▥ <span>Meta</span></a>
+                <a href="/" class="{{ 'ativo' if request.path == '/' else '' }}">⌂ <span>Início</span></a><a href="/campeoes" class="{{ 'ativo' if request.path == '/campeoes' or request.path.startswith('/campeao/') else '' }}">♜ <span>Campeões</span></a><a href="/builds" class="{{ 'ativo' if request.path == '/builds' else '' }}">⚔ <span>Builds</span></a><a href="/itens" class="{{ 'ativo' if request.path == '/itens' else '' }}">▱ <span>Itens</span></a><a href="/jogadores" class="{{ 'ativo' if request.path == '/jogadores' else '' }}">🏆 <span>Jogadores</span></a><a href="/meta" class="{{ 'ativo' if request.path == '/meta' else '' }}">▥ <span>Meta</span></a>
             </nav>
             <form class="header-search" action="/buscar" method="get" role="search"><span>⌕</span><input type="search" name="q" placeholder="Buscar campeão, build, item..." aria-label="Buscar no site"><button type="submit">↗</button></form>
             <a class="header-account" href="{{ '/perfil' if logado else '/login' }}" aria-label="{{ 'Meu perfil' if logado else 'Entrar' }}">♙</a>
@@ -2561,18 +2561,6 @@ def builds():
             """
         cards += '</section>'
 
-    links = [
-        ("Wild Rift Tools", "https://wildrifttools.com/guides/", "Guias e builds por função."),
-        ("Rift Nexus Brasil", "https://riftnexusbrasil.com.br/builds", "Builds em português; confira região, patch e período."),
-        ("WildRiftFire", "https://www.wildriftfire.com/", "Guias de campeões e estratégias."),
-        ("RiftGG", "https://www.riftgg.app/en/champions", "Builds e guias da comunidade."),
-        ("Wild Rift Guides", "https://wildriftguides.gg/", "Guias publicados por jogadores.")
-    ]
-    fontes_html = "".join(
-        '<a class="build-fonte-link" href="' + escape(url) +
-        '" target="_blank" rel="noopener noreferrer">' + escape(nome) + ' ↗</a>'
-        for nome, url, descricao in links
-    )
     conteudo = f"""
     <div class="build-container">
         <h2>BUILDS WILD RIFT 😈</h2>
@@ -2593,7 +2581,13 @@ def builds():
         <section class="build-fontes">
             <h3>FONTES PARA PESQUISA E CONFERÊNCIA</h3>
             <p>As fontes são consultadas e registradas manualmente. Não fazemos raspagem automática nem republicamos conteúdo protegido. Dados de campeão sem detalhamento por build não entram neste ranking.</p>
-            <div class="build-fontes-links">{fontes_html}</div>
+            <div class="build-fontes-links">
+                <a class="build-fonte-link" href="https://wildrifttools.com/guides/" target="_blank" rel="noopener noreferrer">Wild Rift Tools ↗</a>
+                <a class="build-fonte-link" href="https://riftnexusbrasil.com.br/builds" target="_blank" rel="noopener noreferrer">Rift Nexus Brasil ↗</a>
+                <a class="build-fonte-link" href="https://www.wildriftfire.com/" target="_blank" rel="noopener noreferrer">WildRiftFire ↗</a>
+                <a class="build-fonte-link" href="https://www.riftgg.app/en/champions" target="_blank" rel="noopener noreferrer">RiftGG ↗</a>
+                <a class="build-fonte-link" href="https://wildriftguides.gg/" target="_blank" rel="noopener noreferrer">Wild Rift Guides ↗</a>
+            </div>
         </section>
         <p class="build-nota">Metodologia: janela móvel de 20 dias; mínimo de 30 partidas por configuração; ordenação por limite inferior de Wilson (95%), que reduz o efeito de amostras pequenas. A taxa de vitória e o volume de partidas também são exibidos. Não é ranking oficial da Riot.</p>
         <a class="botao" href="/campeoes">VER CAMPEÕES</a>
