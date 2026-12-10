@@ -1917,6 +1917,11 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                 "Last Stand": "last_stand.webp",
                 "Battle Zeal": "battle_zeal.webp",
                 "Hubris": "hubris.webp",
+                "Chain Assault": "chain_assault.webp",
+                "Zombie Ward": "zombie_ward.webp",
+                "Ice Overlord": "ice_overlord.webp",
+                "Legend- Haste": "legend_haste.webp",
+                "Legend- Alacrity": "legend_alacrity.webp",
             }
             arquivo_runa = arquivos_runa.get(nome_runa, nome_runa.lower().replace(" ", "_") + ".webp")
             return "https://wildriftcore.com/assets/images/runes-local/" + quote(arquivo_runa)
@@ -1997,6 +2002,8 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         "eyeball collection": "Eyeball Collector (Wild Rift) rune.png",
         "coleção de globos oculares": "Eyeball Collector (Wild Rift) rune.png",
         "absolute focus": "Absolute Focus (Wild Rift) rune.png",
+        "chain assault": "Chain Assault (Wild Rift) rune.png",
+        "zombie ward": "Zombie Ward (Wild Rift) rune.png",
     }
     feiticos_wildrift = {
         "flash": "Flash (Wild Rift).png",
