@@ -2382,7 +2382,7 @@ def itens():
             imagem_item = (
                 f'<img class="item-imagem" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/{id_icone}.png" '
                 f'alt="Ícone de {nome_html}" loading="lazy" '
-                f'onerror="this.style.display=\\'none\\'; this.nextElementSibling.style.display=\\'inline\\';">'
+                f"onerror=\"this.style.display='none'; this.nextElementSibling.style.display='inline';\">"
                 if id_icone else ''
             )
             cards += f"""
