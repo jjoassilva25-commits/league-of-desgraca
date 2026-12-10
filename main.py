@@ -1945,7 +1945,7 @@ def renderizar_builds_externas(campeao):
             str(escape(patch or "não informado")) + '</span></div>'
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Itens na sequência sugerida · 5 itens + botas</p>'
-            '<div class="campeao-build-itens">' + blocos_itens + '</div>'
+            '<div class="campeao-build-itens">' + blocos_itens + '</div>' +
             renderizar_detalhes_build(runas, feiticos, ordem) +
             '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
@@ -2075,7 +2075,7 @@ def renderizar_builds_recomendadas(campeao):
             ' · ' + str(escape(rota)) + '</span><span>' + str(escape(patch or "Patch não informado")) + '</span></div>'
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Ordem sugerida de compra dentro da partida</p>'
-            '<div class="campeao-build-itens">' + visuais_itens + '</div>'
+            '<div class="campeao-build-itens">' + visuais_itens + '</div>' +
             renderizar_detalhes_build(runas, feiticos, ordem)
             '<div class="campeao-build-estatisticas"><span><b>' + percentual +
             '</b><small>taxa de vitória</small></span><span><b>' + str(partidas) +
