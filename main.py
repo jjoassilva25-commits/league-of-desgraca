@@ -2782,9 +2782,33 @@ def api_poro():
             raise ValueError("Resposta vazia")
         return jsonify({"resposta":resposta_poro})
     except HTTPError as erro:
+        # A API pode devolver HTTP 429 tanto por excesso de requisições
+        # quanto por falta de créditos/limite de faturamento. Diferenciamos
+        # os casos para o usuário saber como resolver.
+        try:
+            corpo_erro = erro.read().decode("utf-8", errors="replace")
+            detalhe_erro = json.loads(corpo_erro).get("error", {})
+            if not isinstance(detalhe_erro, dict):
+                detalhe_erro = {}
+        except (ValueError, TypeError, json.JSONDecodeError):
+            detalhe_erro = {}
+
+        codigo_erro = str(detalhe_erro.get("code") or detalhe_erro.get("type") or "").lower()
+        mensagem_erro = str(detalhe_erro.get("message") or "").lower()
+
+        if erro.code == 401:
+            return jsonify({"erro":"A chave da inteligência do PORO foi recusada. Confira a variável OPENAI_API_KEY no Render."}),503
+        if erro.code == 403:
+            return jsonify({"erro":"A chave do PORO não tem permissão para usar o modelo configurado. Confira o projeto e o modelo na plataforma da OpenAI."}),503
         if erro.code == 429:
-            return jsonify({"erro":"O PORO recebeu muitas solicitações. Tente novamente em instantes."}),429
-        return jsonify({"erro":"A conexão com a inteligência do PORO falhou. Confira a configuração da API no servidor."}),502
+            if codigo_erro in ("insufficient_quota", "billing_hard_limit_reached", "usage_limit_reached") or "quota" in mensagem_erro or "billing" in mensagem_erro:
+                return jsonify({"erro":"A API do PORO está sem créditos disponíveis ou atingiu o limite de gastos. É necessário conferir faturamento e limites da API na plataforma da OpenAI; esperar alguns minutos não resolve esse tipo de bloqueio."}),503
+            espera = erro.headers.get("Retry-After", "").strip() if erro.headers else ""
+            complemento = (" Aguarde " + espera + " segundos antes de tentar novamente.") if espera.isdigit() else " Aguarde um pouco antes de tentar novamente."
+            return jsonify({"erro":"A API limitou temporariamente a velocidade de mensagens do PORO." + complemento}),429
+        if erro.code >= 500:
+            return jsonify({"erro":"A inteligência do PORO está temporariamente indisponível. Tente novamente em instantes."}),502
+        return jsonify({"erro":"A conexão com a inteligência do PORO falhou (HTTP " + str(erro.code) + "). Confira a configuração da API no servidor."}),502
     except (URLError, TimeoutError):
         return jsonify({"erro":"Não consegui alcançar a inteligência do PORO agora. Tente novamente."}),502
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
