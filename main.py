@@ -11,6 +11,7 @@ import json
 import time
 import unicodedata
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from email.message import EmailMessage
 from datetime import datetime, timedelta
@@ -1025,6 +1026,22 @@ def pagina(titulo, conteudo):
             @media (prefers-reduced-motion: reduce) {
                 *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
             }
+
+            /* PORO — mascote e assistente flutuante */
+            .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:68px;height:68px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #b9edff;background:radial-gradient(circle at 35% 25%,#fff,#e8f7ff 48%,#9bcde8);box-shadow:0 8px 28px #0008,0 0 24px #5dcfff6b;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite}
+            .poro-botao svg{width:54px;height:54px;display:block}.poro-ponto{position:absolute;right:1px;top:1px;width:13px;height:13px;border:2px solid #081020;border-radius:50%;background:#55e69b}
+            @keyframes poro-flutuar{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+            .poro-painel{position:fixed;right:22px;bottom:102px;z-index:1001;width:min(370px,calc(100vw - 28px));height:min(540px,calc(100dvh - 130px));display:none;flex-direction:column;overflow:hidden;color:#f5f8ff;background:linear-gradient(155deg,#172440,#090f20 78%);border:1px solid #73d3ff8c;border-radius:17px;box-shadow:0 18px 55px #0009}
+            .poro-painel.aberto{display:flex}.poro-topo{display:flex;align-items:center;gap:11px;padding:13px 15px;background:linear-gradient(110deg,#263c68,#30245a);border-bottom:1px solid #89c3ff4d}
+            .poro-mini{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:50%;background:#e9f8ff}.poro-mini svg{width:36px;height:36px}
+            .poro-titulo{flex:1;min-width:0}.poro-titulo strong{display:block;font-size:14px;letter-spacing:1px}.poro-titulo small{color:#b9d9f4;font-size:11px}
+            .poro-fechar{min-width:35px;width:35px;height:35px;padding:0;margin:0;border-radius:9px}
+            .poro-mensagens{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+            .poro-msg{max-width:88%;padding:10px 12px;border-radius:13px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+            .poro-msg.bot{align-self:flex-start;color:#eaf6ff;background:#202f4b;border:1px solid #75b2ff33;border-bottom-left-radius:4px}.poro-msg.user{align-self:flex-end;color:#fff;background:linear-gradient(120deg,#6339c8,#087c9c);border-bottom-right-radius:4px}
+            .poro-digitando{color:#9dc8e7;font-size:11px;padding:0 14px 7px}.poro-form{display:flex;gap:8px;padding:10px;border-top:1px solid #779edc38;background:#040914bf}
+            .poro-form input{flex:1;min-width:0;margin:0;padding:11px;font-size:13px}.poro-form button{min-width:76px;margin:0;padding:8px}
+            @media(max-width:600px){.poro-botao{right:14px;bottom:14px;width:62px;height:62px}.poro-painel{right:10px;bottom:86px;width:calc(100vw - 20px);height:min(68dvh,560px)}}
         </style>
     </head>
     <body>
@@ -1079,6 +1096,23 @@ def pagina(titulo, conteudo):
         </nav>
         <main>{{ conteudo|safe }}</main>
 
+        <button class="poro-botao" id="poroAbrir" type="button" aria-label="Conversar com o PORO" aria-expanded="false">
+            <svg viewBox="0 0 100 100" role="img" aria-label="Mascote PORO">
+                <path d="M23 35 15 15Q13 8 22 13L39 27Q50 22 61 27L78 13Q87 8 85 17L77 38Q87 49 84 65Q80 88 50 91Q20 88 16 65Q13 48 23 35Z" fill="#fff" stroke="#9ac7df" stroke-width="3"/>
+                <path d="M28 55Q35 49 42 55M58 55Q65 49 72 55" fill="none" stroke="#26384b" stroke-width="4" stroke-linecap="round"/>
+                <ellipse cx="50" cy="66" rx="7" ry="5" fill="#f3a7b8"/><path d="M44 74Q50 80 56 74" fill="none" stroke="#526b7e" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="28" cy="68" r="5" fill="#f5b7c5" opacity=".8"/><circle cx="72" cy="68" r="5" fill="#f5b7c5" opacity=".8"/>
+            </svg><span class="poro-ponto"></span>
+        </button>
+        <section class="poro-painel" id="poroPainel" aria-label="Assistente PORO" aria-hidden="true">
+            <div class="poro-topo"><span class="poro-mini"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M23 35 15 15Q13 8 22 13L39 27Q50 22 61 27L78 13Q87 8 85 17L77 38Q87 49 84 65Q80 88 50 91Q20 88 16 65Q13 48 23 35Z" fill="#fff" stroke="#9ac7df" stroke-width="3"/><path d="M28 55Q35 49 42 55M58 55Q65 49 72 55" fill="none" stroke="#26384b" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="66" rx="7" ry="5" fill="#f3a7b8"/></svg></span>
+                <div class="poro-titulo"><strong>PORO</strong><small>Seu companheiro no Rift</small></div><button class="poro-fechar" id="poroFechar" type="button" aria-label="Fechar PORO">✕</button>
+            </div>
+            <div class="poro-mensagens" id="poroMensagens" aria-live="polite"><div class="poro-msg bot">Oiii! 🐾 Eu sou o PORO. Posso ajudar com campeões, itens, runas e estratégias de Wild Rift!</div></div>
+            <div class="poro-digitando" id="poroStatus" aria-live="polite"></div>
+            <form class="poro-form" id="poroForm"><input id="poroTexto" maxlength="1200" autocomplete="off" placeholder="Converse com o PORO..." aria-label="Mensagem para o PORO" required><button type="submit">ENVIAR</button></form>
+        </section>
+
         <script>
         (() => {
             const abrirMenu = document.getElementById("menuAbrir");
@@ -1107,6 +1141,31 @@ def pagina(titulo, conteudo):
                 alvo.classList.add("efeito-habilidade", "animando");
                 window.setTimeout(() => alvo.classList.remove("animando"), 600);
             }, {passive: true});
+        })();
+        </script>
+
+        <script>
+        (() => {
+            const abrir=document.getElementById("poroAbrir"), fechar=document.getElementById("poroFechar");
+            const painel=document.getElementById("poroPainel"), mensagens=document.getElementById("poroMensagens");
+            const formulario=document.getElementById("poroForm"), campo=document.getElementById("poroTexto"), status=document.getElementById("poroStatus");
+            const historico=[];
+            function alternar(aberto){painel.classList.toggle("aberto",aberto);painel.setAttribute("aria-hidden",String(!aberto));abrir.setAttribute("aria-expanded",String(aberto));if(aberto)campo.focus();}
+            function adicionar(texto,tipo){const el=document.createElement("div");el.className="poro-msg "+tipo;el.textContent=texto;mensagens.appendChild(el);mensagens.scrollTop=mensagens.scrollHeight;}
+            abrir.addEventListener("click",()=>alternar(!painel.classList.contains("aberto")));
+            fechar.addEventListener("click",()=>alternar(false));
+            document.addEventListener("keydown",e=>{if(e.key==="Escape")alternar(false);});
+            formulario.addEventListener("submit",async e=>{
+                e.preventDefault();const texto=campo.value.trim();if(!texto)return;
+                adicionar(texto,"user");campo.value="";campo.disabled=true;formulario.querySelector("button").disabled=true;status.textContent="PORO está pensando...";
+                try{
+                    const meta=document.querySelector('meta[name="csrf-token"]');
+                    const resp=await fetch("/api/poro",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":meta?meta.content:""},body:JSON.stringify({mensagem:texto,historico:historico.slice(-8)})});
+                    const dados=await resp.json();if(!resp.ok)throw new Error(dados.erro||"Não consegui responder agora.");
+                    adicionar(dados.resposta||"Não consegui formar uma resposta.","bot");historico.push({role:"user",content:texto},{role:"assistant",content:dados.resposta||""});if(historico.length>10)historico.splice(0,historico.length-10);status.textContent="";
+                }catch(err){adicionar(err.message,"bot");status.textContent="Tente novamente daqui a pouquinho.";}
+                finally{campo.disabled=false;formulario.querySelector("button").disabled=false;campo.focus();}
+            });
         })();
         </script>
         <footer>LEAGUE OF DESGRAÇA © 2026<br>Feito para quem nasceu para jogar!</footer>
@@ -2367,6 +2426,54 @@ def api_chat():
          "mensagem": item[2], "hora": item[3]}
         for item in linhas
     ])
+
+
+
+# PORO — ASSISTENTE INTELIGENTE
+@app.route("/api/poro", methods=["POST"])
+def api_poro():
+    dados = request.get_json(silent=True) or {}
+    mensagem = str(dados.get("mensagem", "")).strip()
+    if not mensagem:
+        return jsonify({"erro": "Escreva uma mensagem para o PORO."}), 400
+    if len(mensagem) > 1200:
+        return jsonify({"erro": "Sua mensagem passou do limite de 1.200 caracteres."}), 400
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        return jsonify({"erro": "O PORO já está na página, mas falta configurar OPENAI_API_KEY nas variáveis de ambiente do servidor."}), 503
+
+    mensagens = [{"role":"system","content":(
+        "Você é PORO, mascote assistente do League Of Desgraça, comunidade de League of Legends: Wild Rift. "
+        "Responda em português brasileiro, de forma simpática, clara e objetiva. Ajude com campeões, funções, "
+        "itens, runas, feitiços, builds e estratégias. Não invente estatísticas, patches ou dados atuais; "
+        "avise quando não tiver certeza. Não diga que consultou dados ao vivo se não consultou. "
+        "Você não tem acesso a contas nem dados privados dos jogadores."
+    )}]
+    historico = dados.get("historico", [])
+    if isinstance(historico, list):
+        for item in historico[-8:]:
+            if isinstance(item, dict) and item.get("role") in ("user","assistant") and isinstance(item.get("content"),str):
+                texto = item["content"].strip()[:1200]
+                if texto:
+                    mensagens.append({"role":item["role"],"content":texto})
+    mensagens.append({"role":"user","content":mensagem})
+    corpo = json.dumps({"model":os.environ.get("OPENAI_MODEL","gpt-4o-mini"),"messages":mensagens,"temperature":0.7,"max_tokens":500}).encode("utf-8")
+    req = Request("https://api.openai.com/v1/chat/completions",data=corpo,headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"},method="POST")
+    try:
+        with urlopen(req,timeout=30) as resposta_http:
+            retorno=json.loads(resposta_http.read().decode("utf-8"))
+        resposta_poro=retorno["choices"][0]["message"]["content"].strip()
+        if not resposta_poro:
+            raise ValueError("Resposta vazia")
+        return jsonify({"resposta":resposta_poro})
+    except HTTPError as erro:
+        if erro.code == 429:
+            return jsonify({"erro":"O PORO recebeu muitas solicitações. Tente novamente em instantes."}),429
+        return jsonify({"erro":"A conexão com a inteligência do PORO falhou. Confira a configuração da API no servidor."}),502
+    except (URLError, TimeoutError):
+        return jsonify({"erro":"Não consegui alcançar a inteligência do PORO agora. Tente novamente."}),502
+    except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
+        return jsonify({"erro":"Recebi uma resposta inesperada da inteligência do PORO. Tente novamente."}),502
 
 
 # ==========================================================
