@@ -31,11 +31,13 @@ def proteger_requisicoes():
         session["_csrf_token"] = token
 
     if request.method == "POST":
+        dados_json = request.get_json(silent=True) if request.is_json else None
         token_enviado = (
             request.form.get("_csrf_token")
             or request.headers.get("X-CSRF-Token", "")
+            or ((dados_json or {}).get("_csrf_token", "") if isinstance(dados_json, dict) else "")
         )
-        if not token_enviado or not secrets.compare_digest(token, token_enviado):
+        if not token_enviado or not secrets.compare_digest(token, str(token_enviado)):
             return "Requisição inválida ou expirada. Atualize a página e tente novamente.", 400
 
 
@@ -1132,7 +1134,7 @@ def pagina(titulo, conteudo):
             </div>
             <div class="poro-mensagens" id="poroMensagens" aria-live="polite"><div class="poro-msg bot">Oiii! 🐾 Eu sou o PORO. Posso ajudar com campeões, itens, runas e estratégias de Wild Rift!</div></div>
             <div class="poro-digitando" id="poroStatus" aria-live="polite"></div>
-            <form class="poro-form" id="poroForm"><input id="poroTexto" maxlength="1200" autocomplete="off" placeholder="Converse com o PORO..." aria-label="Mensagem para o PORO" required><button type="submit">ENVIAR</button></form>
+            <form class="poro-form" id="poroForm" method="post" action="/api/poro"><input id="poroTexto" maxlength="1200" autocomplete="off" placeholder="Converse com o PORO..." aria-label="Mensagem para o PORO" required><button type="submit">ENVIAR</button></form>
         </section>
 
         <script>
@@ -1181,7 +1183,9 @@ def pagina(titulo, conteudo):
                 adicionar(texto,"user");campo.value="";campo.disabled=true;formulario.querySelector("button").disabled=true;status.textContent="PORO está pensando...";
                 try{
                     const meta=document.querySelector('meta[name="csrf-token"]');
-                    const resp=await fetch("/api/poro",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":meta?meta.content:""},body:JSON.stringify({mensagem:texto,historico:historico.slice(-8)})});
+                    const campoCsrf=formulario.querySelector('input[name="_csrf_token"]');
+                    const tokenCsrf=(meta&&meta.content)||(campoCsrf&&campoCsrf.value)||"";
+                    const resp=await fetch("/api/poro",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":tokenCsrf},body:JSON.stringify({mensagem:texto,historico:historico.slice(-8),_csrf_token:tokenCsrf})});
                     const dados=await resp.json();if(!resp.ok)throw new Error(dados.erro||"Não consegui responder agora.");
                     adicionar(dados.resposta||"Não consegui formar uma resposta.","bot");historico.push({role:"user",content:texto},{role:"assistant",content:dados.resposta||""});if(historico.length>10)historico.splice(0,historico.length-10);status.textContent="";
                 }catch(err){adicionar(err.message,"bot");status.textContent="Tente novamente daqui a pouquinho.";}
