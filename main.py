@@ -782,7 +782,7 @@ def pagina(titulo, conteudo):
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="theme-color" content="#080b16">
+        <meta name="theme-color" content="#10051d">
         <title>{{ titulo }} - LEAGUE OF DESGRACA</title>
         <style>
             :root {
@@ -1072,12 +1072,14 @@ def pagina(titulo, conteudo):
         </style>
     </head>
     <body>
-        <header>
-            <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false">
-                <span></span><span></span><span></span>
-            </button>
-            <h1>LEAGUE OF DESGRAÇA 😈</h1>
-            <p>O campo de batalha começa aqui!</p>
+        <header class="site-header">
+            <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
+            <a class="brand" href="/"><img src="/static/logo-poro.svg" alt=""><span><b>LEAGUE OF</b><strong>DESGRAÇA</strong></span></a>
+            <nav class="top-nav" aria-label="Navegação principal">
+                <a href="/">⌂ <span>Início</span></a><a href="/campeoes">♜ <span>Campeões</span></a><a href="/builds">⚔ <span>Builds</span></a><a href="/itens">▱ <span>Itens</span></a><a href="/jogadores">🏆 <span>Jogadores</span></a><a href="/meta">▥ <span>Meta</span></a>
+            </nav>
+            <form class="header-search" action="/buscar" method="get" role="search"><span>⌕</span><input type="search" name="q" placeholder="Buscar campeão, build, item..." aria-label="Buscar no site"><button type="submit">↗</button></form>
+            <a class="header-account" href="/login" aria-label="Entrar">♙</a>
         </header>
         <div class="menu-overlay" id="menuOverlay"></div>
         <aside class="menu-drawer" id="menuDrawer" aria-label="Menu principal" aria-hidden="true">
@@ -1107,21 +1109,9 @@ def pagina(titulo, conteudo):
                 {% endif %}
             </div>
         </aside>
-        <nav>
-            <a href="/">INÍCIO</a>
-            <a href="/jogadores">JOGADORES</a>
-            <a href="/campeoes">CAMPEÕES</a>
-            <a href="/itens">ITENS</a>
-            <a href="/builds">BUILDS</a>
-            <a href="/desenvolvedor/login">DESENVOLVEDOR</a>
-            {% if logado %}
-                <a href="/perfil">MEU PERFIL</a>
-                <a href="/vincular-email">VINCULAR E-MAIL</a>
-                <a href="/sair">SAIR</a>
-            {% else %}
-                <a href="/login">LOGIN</a>
-                <a href="/cadastro">CADASTRO</a>
-            {% endif %}
+        <nav class="legacy-nav" aria-label="Links adicionais">
+            <a href="/">INÍCIO</a><a href="/jogadores">JOGADORES</a><a href="/campeoes">CAMPEÕES</a><a href="/itens">ITENS</a><a href="/builds">BUILDS</a><a href="/meta">META</a><a href="/desenvolvedor/login">DESENVOLVEDOR</a>
+            {% if logado %}<a href="/perfil">MEU PERFIL</a><a href="/vincular-email">VINCULAR E-MAIL</a><a href="/sair">SAIR</a>{% else %}<a href="/login">LOGIN</a><a href="/cadastro">CADASTRO</a>{% endif %}
         </nav>
         <main>{{ conteudo|safe }}</main>
         <button class="poro-botao" id="poroAbrir" type="button" aria-label="Conversar com o PORO" aria-expanded="false">
