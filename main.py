@@ -410,7 +410,7 @@ def hash_codigo(codigo):
     return hashlib.sha256(codigo.encode("utf-8")).hexdigest()
 
 
-@app.route("/vincular-email", methods=["GET", "POST"])
+@app.route("/vincular-email", methods=["GET", "POST"], strict_slashes=False)
 def vincular_email():
     if "usuario" not in session:
         return redirect("/login")
@@ -464,7 +464,7 @@ def vincular_email():
             banco.close()
             return pagina("Erro no envio", """
                 <div class="card"><h2>Não foi possível enviar o e-mail.</h2>
-                <p>Confira a configuração do Gmail no início do main.py.</p>
+                <p>O envio depende das variáveis SMTP_EMAIL e SMTP_SENHA_APP configuradas no Render.</p>
                 <a class="botao" href="/vincular-email">Tentar novamente</a></div>
             """)
 
@@ -535,7 +535,8 @@ def confirmar_email():
             return pagina("E-mail confirmado", """
                 <div class="card"><h2> E-MAIL CONFIRMADO! ✅</h2>
                 <p>Seu e-mail está pronto para recuperação de senha.</p>
-                <a class="botao" href="/">VOLTAR AO INÍCIO</a></div>
+                <a class="botao" href="/perfil">IR PARA MEU PERFIL</a>
+                <a href="/">Voltar ao início</a></div>
             """)
 
         banco.close()
