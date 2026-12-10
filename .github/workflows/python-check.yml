@@ -2,7 +2,7 @@ name: Python checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, desenvolvimento-builds-internas]
   push:
     branches: [main]
 

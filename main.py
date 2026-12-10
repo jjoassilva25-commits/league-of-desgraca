@@ -1852,18 +1852,26 @@ def carregar_estatisticas_campeoes():
 def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
     """Renderiza ícones reais de Wild Rift para runas, feitiços e habilidades."""
     def tokens(valor):
-        # Algumas fontes gravam uma observação editorial no campo de runas.
-        # Não transformar frases inteiras em "ícones" gigantes.
+        # Observações editoriais não são nomes de runas ou feitiços.
+        texto = str(valor or "").strip()
+        texto_normalizado = texto.casefold()
+        ignorar_frases = (
+            "runas situacionais", "mantenha a página", "adapte contra",
+            "composição adversária", "não informado", "dados não disponíveis"
+        )
+        if any(frase in texto_normalizado for frase in ignorar_frases):
+            return []
+
+        # A quebra correta é por separadores ou nova linha. A versão anterior
+        # escapava a barra invertida e tratava a letra "n" como separador,
+        # dividindo "Incendiar" e frases como "Runas situacionais".
         partes = [
-            parte.strip(" \\t\\r\\n•-–—")
-            for parte in re.split(r"[|,;\\n]+", str(valor or ""))
+            parte.strip(" \t\r\n•-–—")
+            for parte in re.split(r"[|,;\n]+", texto)
         ]
-        ignorar = ("situacional", "mantenha a página", "adapte contra",
-                   "composição adversária", "recomendad", "não informado")
         return [
             parte for parte in partes
             if parte and len(parte) <= 42
-            and not any(palavra in parte.casefold() for palavra in ignorar)
         ]
 
     def url_icone_arquivo(nome):
@@ -2407,7 +2415,7 @@ def perfil_campeao(nome):
     .campeao-build-detalhe-grupo {{ min-width:0; padding:10px; border:1px solid #523765; border-radius:10px; background:linear-gradient(145deg,#1c1029,#100b18); }}
     .campeao-build-detalhe-grupo>small {{ display:block; margin-bottom:8px; color:#d69cff; font-size:10px; font-weight:900; letter-spacing:1px; }}
     .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
-    .campeao-build-detalhe-item {{ min-width:58px; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
+    .campeao-build-detalhe-item {{ box-sizing:border-box; flex:0 0 92px; width:92px; min-width:0; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; overflow-wrap:normal; word-break:normal; }}
     .campeao-build-detalhe-imagem {{ width:44px; height:44px; object-fit:contain; border-radius:7px; }}
     .campeao-build-detalhe-fallback {{ width:44px; height:44px; display:grid; place-items:center; overflow:hidden; color:#e8c8ff; font-size:12px; font-weight:900; text-align:center; }}
     .campeao-build-detalhe-sem-imagem {{ border:1px dashed #69417e; border-radius:7px; color:#8e789d; }}
