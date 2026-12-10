@@ -22,6 +22,13 @@ class BuildDetailsOriginalIconTests(unittest.TestCase):
         self.assertIn("Flash%20%28Wild%20Rift%29.png", html)
         self.assertIn("Ignite%20%28Wild%20Rift%29.png", html)
 
+    def test_spell_names_are_not_split_on_the_letter_n(self):
+        html = main.renderizar_detalhes_build("", "Flash|Incendiar", "", "Aatrox")
+        self.assertEqual(html.count('class="campeao-build-detalhe-item"'), 2)
+        self.assertIn("Ignite%20%28Wild%20Rift%29.png", html)
+        self.assertNotIn(">ce</b>", html)
+        self.assertNotIn(">dia</b>", html)
+
     def test_aatrox_skill_icons_follow_the_requested_order(self):
         html = main.renderizar_detalhes_build("", "", "Q > E > W", "Aatrox")
         self.assertIn("Aatrox%20The%20Darkin%20Blade%20WR.png", html)
