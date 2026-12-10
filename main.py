@@ -1849,6 +1849,55 @@ def carregar_estatisticas_campeoes():
     return dados
 
 
+def renderizar_detalhes_build(runas, feiticos, ordem):
+    """Exibe runas, feitiços e habilidades em peças visuais compactas."""
+    def tokens(valor):
+        return [parte.strip() for parte in re.split(r"[|,;]", str(valor or "")) if parte.strip()]
+
+    def simbolo(tipo, nome):
+        texto = nome.casefold()
+        if tipo == "runa":
+            if any(p in texto for p in ("conquistador", "impacto", "eletrocutar", "brutal")):
+                return "⚔️"
+            if any(p in texto for p in ("demolir", "osso", "resist", "revestido")):
+                return "🛡️"
+            if any(p in texto for p in ("crescimento", "persever", "espírito", "tenacidade")):
+                return "🌿"
+            if any(p in texto for p in ("cria", "aery", "cometa", "invocar")):
+                return "✨"
+            return "🔮"
+        if tipo == "feitico":
+            if "incend" in texto or "ignite" in texto:
+                return "🔥"
+            if "flash" in texto:
+                return "⚡"
+            if "exaust" in texto:
+                return "❄️"
+            if "cura" in texto or "heal" in texto:
+                return "💚"
+            if "fantasma" in texto or "ghost" in texto:
+                return "👻"
+            return "✨"
+        return nome.upper() if nome.upper() in ("Q", "W", "E", "R") else "✦"
+
+    secoes = []
+    for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
+        partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
+        if not partes:
+            partes = ["Não informado"]
+        blocos = ""
+        for nome in partes:
+            blocos += (
+                '<div class="campeao-build-detalhe-item">'
+                '<span class="campeao-build-detalhe-icone campeao-build-detalhe-' + tipo + '">' +
+                str(escape(simbolo(tipo, nome))) + '</span><b>' +
+                str(escape(nome)) + '</b></div>'
+            )
+        secoes.append('<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                      '</small><div class="campeao-build-detalhe-lista">' + blocos + '</div></div>')
+    return '<div class="campeao-build-detalhes-visuais">' + ''.join(secoes) + '</div>'
+
+
 def renderizar_builds_externas(campeao):
     """Exibe guias editoriais externos sem inventar estatísticas por build."""
     banco = conectar()
@@ -1897,11 +1946,8 @@ def renderizar_builds_externas(campeao):
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Itens na sequência sugerida · 5 itens + botas</p>'
             '<div class="campeao-build-itens">' + blocos_itens + '</div>'
-            '<div class="campeao-build-detalhes">'
-            '<div><small>RUNAS</small><b>' + str(escape(runas or "Não especificadas pela fonte")) + '</b></div>'
-            '<div><small>FEITIÇOS</small><b>' + str(escape(feiticos or "Não especificados")) + '</b></div>'
-            '<div><small>HABILIDADES</small><b>' + str(escape(ordem or "Não informada")) + '</b></div>'
-            '</div><p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
+            renderizar_detalhes_build(runas, feiticos, ordem) +
+            '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
             ' · Dados da fonte: ' + str(escape(data_fonte)) +
             ' · Guia editorial; não representa taxa de vitória individual desta build. Feitiços comuns consultados separadamente no SeeMeta (Diamante+, servidor chinês, 8/12/2026).</p>'
@@ -2030,11 +2076,7 @@ def renderizar_builds_recomendadas(campeao):
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Ordem sugerida de compra dentro da partida</p>'
             '<div class="campeao-build-itens">' + visuais_itens + '</div>'
-            '<div class="campeao-build-detalhes">'
-            '<div><small>RUNAS</small><b>' + str(escape(runas or "Não informadas")) + '</b></div>'
-            '<div><small>FEITIÇOS</small><b>' + str(escape(feiticos or "Não informados")) + '</b></div>'
-            '<div><small>HABILIDADES</small><b>' + str(escape(ordem or "Não informada")) + '</b></div>'
-            '</div>'
+            renderizar_detalhes_build(runas, feiticos, ordem)
             '<div class="campeao-build-estatisticas"><span><b>' + percentual +
             '</b><small>taxa de vitória</small></span><span><b>' + str(partidas) +
             '</b><small>partidas analisadas</small></span><span><b>' +
@@ -2283,6 +2325,14 @@ def perfil_campeao(nome):
     .campeao-build-item-imagem img {{ width:100%; height:100%; object-fit:contain; }}
     .campeao-build-item-fallback {{ width:100%; height:100%; place-items:center; font-size:25px; }}
     .campeao-build-item b {{ color:#f4e9ff; font-size:10px; line-height:1.25; overflow-wrap:anywhere; }}
+    .campeao-build-detalhes-visuais {{ display:grid; grid-template-columns:1fr; gap:10px; margin-top:12px; }}
+    .campeao-build-detalhe-grupo {{ min-width:0; padding:10px; border:1px solid #523765; border-radius:10px; background:linear-gradient(145deg,#1c1029,#100b18); }}
+    .campeao-build-detalhe-grupo>small {{ display:block; margin-bottom:8px; color:#d69cff; font-size:10px; font-weight:900; letter-spacing:1px; }}
+    .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
+    .campeao-build-detalhe-item {{ min-width:58px; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
+    .campeao-build-detalhe-icone {{ width:42px; height:42px; display:grid; place-items:center; border:1px solid #9e69c1; border-radius:9px; background:radial-gradient(circle at 35% 25%,#49305e,#171020 72%); font-size:23px; }}
+    .campeao-build-detalhe-habilidade {{ color:#fff; font-size:20px; font-weight:1000; font-family:Arial,sans-serif; text-shadow:0 0 10px #d52cff; }}
+    .campeao-build-detalhe-item b {{ color:#f4e9ff; font-size:10px; line-height:1.2; overflow-wrap:anywhere; }}
     .campeao-build-detalhes {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }}
     .campeao-build-detalhes div {{ display:flex; flex-direction:column; gap:5px; padding:10px; border:1px solid #523765; border-radius:8px; background:#160e20; min-width:0; }}
     .campeao-build-detalhes small {{ color:#d69cff; font-size:10px; font-weight:900; }}
