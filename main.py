@@ -31,11 +31,13 @@ def proteger_requisicoes():
         session["_csrf_token"] = token
 
     if request.method == "POST":
+        dados_json = request.get_json(silent=True) if request.is_json else None
         token_enviado = (
             request.form.get("_csrf_token")
             or request.headers.get("X-CSRF-Token", "")
+            or ((dados_json or {}).get("_csrf_token", "") if isinstance(dados_json, dict) else "")
         )
-        if not token_enviado or not secrets.compare_digest(token, token_enviado):
+        if not token_enviado or not secrets.compare_digest(token, str(token_enviado)):
             return "Requisição inválida ou expirada. Atualize a página e tente novamente.", 400
 
 
@@ -1049,12 +1051,16 @@ def pagina(titulo, conteudo):
                 *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
             }
             /* PORO — mascote e assistente flutuante */
-            .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:68px;height:68px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #b9edff;background:radial-gradient(circle at 35% 25%,#fff,#e8f7ff 48%,#9bcde8);box-shadow:0 8px 28px #0008,0 0 24px #5dcfff6b;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite}
-            .poro-botao svg{width:54px;height:54px;display:block}.poro-ponto{position:absolute;right:1px;top:1px;width:13px;height:13px;border:2px solid #081020;border-radius:50%;background:#55e69b}
-            @keyframes poro-flutuar{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-            .poro-painel{position:fixed;right:22px;bottom:102px;z-index:1001;width:min(370px,calc(100vw - 28px));height:min(540px,calc(100dvh - 130px));display:none;flex-direction:column;overflow:hidden;color:#f5f8ff;background:linear-gradient(155deg,#172440,#090f20 78%);border:1px solid #73d3ff8c;border-radius:17px;box-shadow:0 18px 55px #0009}
-            .poro-painel.aberto{display:flex}.poro-topo{display:flex;align-items:center;gap:11px;padding:13px 15px;background:linear-gradient(110deg,#263c68,#30245a);border-bottom:1px solid #89c3ff4d}
-            .poro-mini{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:50%;background:#e9f8ff}.poro-mini svg{width:36px;height:36px}
+            .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:76px;height:76px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #d5f2ff;background:radial-gradient(circle at 34% 22%,#fff 0,#f4fcff 48%,#b7e3f6 100%);box-shadow:0 9px 30px #0009,0 0 0 5px #9fe3ff20,0 0 28px #5dcfff85;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite;transition:transform .2s,box-shadow .2s}
+            .poro-botao:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 12px 34px #000a,0 0 0 7px #9fe3ff30,0 0 34px #5dcfffad}
+            .poro-avatar-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #416b8060)}
+            .poro-botao .poro-avatar-svg{width:68px;height:68px}.poro-ponto{position:absolute;right:1px;top:1px;width:13px;height:13px;border:2px solid #081020;border-radius:50%;background:#55e69b}
+            @keyframes poro-flutuar{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
+            .poro-painel{position:fixed;right:22px;bottom:112px;z-index:1001;width:min(380px,calc(100vw - 28px));height:min(560px,calc(100dvh - 140px));display:none;flex-direction:column;overflow:hidden;color:#f5f8ff;background:linear-gradient(155deg,#172440,#090f20 78%);border:1px solid #9bdfffad;border-radius:20px;box-shadow:0 18px 55px #000a,0 0 30px #55c9ff22}
+            .poro-painel.aberto{display:flex;animation:poro-entrada .24s ease-out}
+            @keyframes poro-entrada{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+            .poro-topo{display:flex;align-items:center;gap:11px;padding:13px 15px;background:linear-gradient(110deg,#263c68,#30245a);border-bottom:1px solid #89c3ff4d}
+            .poro-mini{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 25%,#fff,#dff5ff);border:1px solid #bdeaff;box-shadow:0 2px 10px #0005}.poro-mini .poro-avatar-svg{width:45px;height:45px}
             .poro-titulo{flex:1;min-width:0}.poro-titulo strong{display:block;font-size:14px;letter-spacing:1px}.poro-titulo small{color:#b9d9f4;font-size:11px}
             .poro-fechar{min-width:35px;width:35px;height:35px;padding:0;margin:0;border-radius:9px}
             .poro-mensagens{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -1062,7 +1068,7 @@ def pagina(titulo, conteudo):
             .poro-msg.bot{align-self:flex-start;color:#eaf6ff;background:#202f4b;border:1px solid #75b2ff33;border-bottom-left-radius:4px}.poro-msg.user{align-self:flex-end;color:#fff;background:linear-gradient(120deg,#6339c8,#087c9c);border-bottom-right-radius:4px}
             .poro-digitando{color:#9dc8e7;font-size:11px;padding:0 14px 7px}.poro-form{display:flex;gap:8px;padding:10px;border-top:1px solid #779edc38;background:#040914bf}
             .poro-form input{flex:1;min-width:0;margin:0;padding:11px;font-size:13px}.poro-form button{min-width:76px;margin:0;padding:8px}
-            @media(max-width:600px){.poro-botao{right:14px;bottom:14px;width:62px;height:62px}.poro-painel{right:10px;bottom:86px;width:calc(100vw - 20px);height:min(68dvh,560px)}}
+            @media(max-width:600px){.poro-botao{right:14px;bottom:14px;width:68px;height:68px}.poro-botao .poro-avatar-svg{width:61px;height:61px}.poro-painel{right:10px;bottom:92px;width:calc(100vw - 20px);height:min(70dvh,580px)}}
         </style>
     </head>
     <body>
@@ -1119,20 +1125,51 @@ def pagina(titulo, conteudo):
         </nav>
         <main>{{ conteudo|safe }}</main>
         <button class="poro-botao" id="poroAbrir" type="button" aria-label="Conversar com o PORO" aria-expanded="false">
-            <svg viewBox="0 0 100 100" role="img" aria-label="Mascote PORO">
-                <path d="M23 35 15 15Q13 8 22 13L39 27Q50 22 61 27L78 13Q87 8 85 17L77 38Q87 49 84 65Q80 88 50 91Q20 88 16 65Q13 48 23 35Z" fill="#fff" stroke="#9ac7df" stroke-width="3"/>
-                <path d="M28 55Q35 49 42 55M58 55Q65 49 72 55" fill="none" stroke="#26384b" stroke-width="4" stroke-linecap="round"/>
-                <ellipse cx="50" cy="66" rx="7" ry="5" fill="#f3a7b8"/><path d="M44 74Q50 80 56 74" fill="none" stroke="#526b7e" stroke-width="2.5" stroke-linecap="round"/>
-                <circle cx="28" cy="68" r="5" fill="#f5b7c5" opacity=".8"/><circle cx="72" cy="68" r="5" fill="#f5b7c5" opacity=".8"/>
+            <svg class="poro-avatar-svg" viewBox="0 0 120 120" role="img" aria-label="Mascote PORO">
+                <defs>
+                    <radialGradient id="poroPelagem" cx="38%" cy="25%" r="78%"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#f4fbff"/><stop offset="1" stop-color="#c8e6f5"/></radialGradient>
+                    <linearGradient id="poroChifre" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5d8"/><stop offset="1" stop-color="#c9a978"/></linearGradient>
+                </defs>
+                <path d="M31 39 C20 29 17 17 24 13 C31 9 40 21 45 28 Q60 23 75 29 C82 20 91 10 98 15 C105 21 98 34 91 42 Q103 55 98 75 C94 96 79 106 60 107 C39 108 22 98 18 79 C14 62 20 49 31 39Z" fill="url(#poroPelagem)" stroke="#a8cddd" stroke-width="2.5"/>
+                <path d="M31 38 C22 28 20 19 25 17 C31 15 38 27 42 33" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
+                <path d="M79 33 C85 25 93 17 97 20 C101 24 95 34 88 41" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
+                <path d="M25 49 Q18 43 16 52 Q14 60 22 64 M95 50 Q103 44 105 53 Q106 61 98 65" fill="none" stroke="#e6f5fc" stroke-width="6" stroke-linecap="round"/>
+                <ellipse cx="43" cy="59" rx="9" ry="12" fill="#fff"/><ellipse cx="77" cy="59" rx="9" ry="12" fill="#fff"/>
+                <ellipse cx="45" cy="61" rx="5.5" ry="8" fill="#55a9d7"/><ellipse cx="75" cy="61" rx="5.5" ry="8" fill="#55a9d7"/>
+                <ellipse cx="46" cy="62" rx="2.8" ry="5" fill="#172c45"/><ellipse cx="74" cy="62" rx="2.8" ry="5" fill="#172c45"/>
+                <circle cx="47" cy="57" r="2.2" fill="#fff"/><circle cx="76" cy="57" r="2.2" fill="#fff"/>
+                <ellipse cx="30" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/><ellipse cx="90" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/>
+                <path d="M54 76 Q60 70 66 76 Q64 82 60 82 Q56 81 54 76Z" fill="#e99aaa"/>
+                <path d="M53 84 Q60 91 68 83 Q69 91 62 95 Q55 94 53 84Z" fill="#e97891" stroke="#c95d78" stroke-width="1.3"/>
+                <path d="M39 96 Q60 102 81 96" fill="none" stroke="#d8edf7" stroke-width="2" stroke-linecap="round"/>
+                <path d="M33 43 l-4 3 M86 43 l4 3 M27 70 l-4 1 M93 70 l4 1" stroke="#d5eaf5" stroke-width="2" stroke-linecap="round"/>
             </svg><span class="poro-ponto"></span>
         </button>
         <section class="poro-painel" id="poroPainel" aria-label="Assistente PORO" aria-hidden="true">
-            <div class="poro-topo"><span class="poro-mini"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M23 35 15 15Q13 8 22 13L39 27Q50 22 61 27L78 13Q87 8 85 17L77 38Q87 49 84 65Q80 88 50 91Q20 88 16 65Q13 48 23 35Z" fill="#fff" stroke="#9ac7df" stroke-width="3"/><path d="M28 55Q35 49 42 55M58 55Q65 49 72 55" fill="none" stroke="#26384b" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="66" rx="7" ry="5" fill="#f3a7b8"/></svg></span>
+            <div class="poro-topo"><span class="poro-mini"><svg class="poro-avatar-svg" viewBox="0 0 120 120" aria-hidden="true">
+                <defs>
+                    <radialGradient id="poroPelagem" cx="38%" cy="25%" r="78%"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#f4fbff"/><stop offset="1" stop-color="#c8e6f5"/></radialGradient>
+                    <linearGradient id="poroChifre" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5d8"/><stop offset="1" stop-color="#c9a978"/></linearGradient>
+                </defs>
+                <path d="M31 39 C20 29 17 17 24 13 C31 9 40 21 45 28 Q60 23 75 29 C82 20 91 10 98 15 C105 21 98 34 91 42 Q103 55 98 75 C94 96 79 106 60 107 C39 108 22 98 18 79 C14 62 20 49 31 39Z" fill="url(#poroPelagem)" stroke="#a8cddd" stroke-width="2.5"/>
+                <path d="M31 38 C22 28 20 19 25 17 C31 15 38 27 42 33" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
+                <path d="M79 33 C85 25 93 17 97 20 C101 24 95 34 88 41" fill="none" stroke="url(#poroChifre)" stroke-width="7" stroke-linecap="round"/>
+                <path d="M25 49 Q18 43 16 52 Q14 60 22 64 M95 50 Q103 44 105 53 Q106 61 98 65" fill="none" stroke="#e6f5fc" stroke-width="6" stroke-linecap="round"/>
+                <ellipse cx="43" cy="59" rx="9" ry="12" fill="#fff"/><ellipse cx="77" cy="59" rx="9" ry="12" fill="#fff"/>
+                <ellipse cx="45" cy="61" rx="5.5" ry="8" fill="#55a9d7"/><ellipse cx="75" cy="61" rx="5.5" ry="8" fill="#55a9d7"/>
+                <ellipse cx="46" cy="62" rx="2.8" ry="5" fill="#172c45"/><ellipse cx="74" cy="62" rx="2.8" ry="5" fill="#172c45"/>
+                <circle cx="47" cy="57" r="2.2" fill="#fff"/><circle cx="76" cy="57" r="2.2" fill="#fff"/>
+                <ellipse cx="30" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/><ellipse cx="90" cy="76" rx="8" ry="5" fill="#f6b8c5" opacity=".75"/>
+                <path d="M54 76 Q60 70 66 76 Q64 82 60 82 Q56 81 54 76Z" fill="#e99aaa"/>
+                <path d="M53 84 Q60 91 68 83 Q69 91 62 95 Q55 94 53 84Z" fill="#e97891" stroke="#c95d78" stroke-width="1.3"/>
+                <path d="M39 96 Q60 102 81 96" fill="none" stroke="#d8edf7" stroke-width="2" stroke-linecap="round"/>
+                <path d="M33 43 l-4 3 M86 43 l4 3 M27 70 l-4 1 M93 70 l4 1" stroke="#d5eaf5" stroke-width="2" stroke-linecap="round"/>
+            </svg></span>
                 <div class="poro-titulo"><strong>PORO</strong><small>Seu companheiro no Rift</small></div><button class="poro-fechar" id="poroFechar" type="button" aria-label="Fechar PORO">✕</button>
             </div>
             <div class="poro-mensagens" id="poroMensagens" aria-live="polite"><div class="poro-msg bot">Oiii! 🐾 Eu sou o PORO. Posso ajudar com campeões, itens, runas e estratégias de Wild Rift!</div></div>
             <div class="poro-digitando" id="poroStatus" aria-live="polite"></div>
-            <form class="poro-form" id="poroForm"><input id="poroTexto" maxlength="1200" autocomplete="off" placeholder="Converse com o PORO..." aria-label="Mensagem para o PORO" required><button type="submit">ENVIAR</button></form>
+            <form class="poro-form" id="poroForm" method="post" action="/api/poro"><input id="poroTexto" maxlength="1200" autocomplete="off" placeholder="Converse com o PORO..." aria-label="Mensagem para o PORO" required><button type="submit">ENVIAR</button></form>
         </section>
 
         <script>
@@ -1181,7 +1218,9 @@ def pagina(titulo, conteudo):
                 adicionar(texto,"user");campo.value="";campo.disabled=true;formulario.querySelector("button").disabled=true;status.textContent="PORO está pensando...";
                 try{
                     const meta=document.querySelector('meta[name="csrf-token"]');
-                    const resp=await fetch("/api/poro",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":meta?meta.content:""},body:JSON.stringify({mensagem:texto,historico:historico.slice(-8)})});
+                    const campoCsrf=formulario.querySelector('input[name="_csrf_token"]');
+                    const tokenCsrf=(meta&&meta.content)||(campoCsrf&&campoCsrf.value)||"";
+                    const resp=await fetch("/api/poro",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":tokenCsrf},body:JSON.stringify({mensagem:texto,historico:historico.slice(-8),_csrf_token:tokenCsrf})});
                     const dados=await resp.json();if(!resp.ok)throw new Error(dados.erro||"Não consegui responder agora.");
                     adicionar(dados.resposta||"Não consegui formar uma resposta.","bot");historico.push({role:"user",content:texto},{role:"assistant",content:dados.resposta||""});if(historico.length>10)historico.splice(0,historico.length-10);status.textContent="";
                 }catch(err){adicionar(err.message,"bot");status.textContent="Tente novamente daqui a pouquinho.";}
