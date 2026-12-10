@@ -884,6 +884,34 @@ def pagina(titulo, conteudo):
                 box-shadow: 0 8px 23px rgba(53, 160, 255, .32), 0 0 14px rgba(155,101,255,.2);
             }
             button:active, .botao:active { transform: translateY(1px) scale(.98); }
+
+            /* Efeitos leves de habilidade nos botões e links de navegação */
+            @keyframes efeito-corte {
+                0% { opacity: 0; transform: translateX(-120%) skewX(-25deg); }
+                35% { opacity: .95; }
+                100% { opacity: 0; transform: translateX(220%) skewX(-25deg); }
+            }
+            @keyframes efeito-energia {
+                0% { box-shadow: 0 0 0 rgba(53,200,255,0); }
+                45% { box-shadow: 0 0 24px rgba(53,200,255,.75), inset 0 0 18px rgba(155,101,255,.35); }
+                100% { box-shadow: 0 0 0 rgba(53,200,255,0); }
+            }
+            .efeito-habilidade { position: relative; overflow: hidden; isolation: isolate; }
+            .efeito-habilidade::after {
+                content: ""; position: absolute; z-index: 2; pointer-events: none;
+                top: -35%; left: -35%; width: 28%; height: 170%;
+                background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), rgba(83,220,255,.55), transparent);
+                opacity: 0;
+            }
+            .efeito-habilidade.animando::after { animation: efeito-corte .48s ease-out; }
+            .efeito-habilidade.animando { animation: efeito-energia .55s ease-out; }
+            button, .botao, .build-fonte-link, nav a, .atalho-jogo, .campeao-card, .filtro-item {
+                -webkit-tap-highlight-color: transparent;
+                touch-action: manipulation;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .efeito-habilidade.animando, .efeito-habilidade.animando::after { animation: none !important; }
+            }
             a:focus-visible, button:focus-visible { outline: 2px solid var(--azul); outline-offset: 3px; }
             .jogador { padding: 18px; margin: 12px 0; }
             .destaque { color: #8fe7ff; }
@@ -989,6 +1017,20 @@ def pagina(titulo, conteudo):
             {% endif %}
         </nav>
         <main>{{ conteudo|safe }}</main>
+
+        <script>
+        (() => {
+            const seletores = "button, .botao, .build-fonte-link, nav a, .atalho-jogo, .campeao-card, .filtro-item";
+            document.addEventListener("click", (evento) => {
+                const alvo = evento.target.closest(seletores);
+                if (!alvo) return;
+                alvo.classList.remove("animando");
+                void alvo.offsetWidth;
+                alvo.classList.add("efeito-habilidade", "animando");
+                window.setTimeout(() => alvo.classList.remove("animando"), 600);
+            }, {passive: true});
+        })();
+        </script>
         <footer>LEAGUE OF DESGRAÇA © 2026<br>Feito para quem nasceu para jogar!</footer>
     </body>
     </html>
