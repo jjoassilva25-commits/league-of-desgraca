@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /desenvolvedor
+Disallow: /login
+Disallow: /cadastro
+Disallow: /perfil
+Disallow: /sair
+Disallow: /recuperar-senha
+Disallow: /redefinir-senha
+Disallow: /api/
+
+Sitemap: https://league-of-desgraca.onrender.com/sitemap.xml
