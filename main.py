@@ -114,9 +114,21 @@ def criar_banco():
         CREATE TABLE IF NOT EXISTS desenvolvedores (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             usuario TEXT UNIQUE NOT NULL,
-            senha_hash TEXT NOT NULL
+            senha_hash TEXT NOT NULL,
+            nome TEXT NOT NULL DEFAULT '',
+            email TEXT NOT NULL DEFAULT '',
+            nivel TEXT NOT NULL DEFAULT 'DESENVOLVEDOR'
         )
     """)
+    # Migração compatível com bancos já existentes.
+    colunas_dev = {linha[1] for linha in banco.execute("PRAGMA table_info(desenvolvedores)")}
+    for coluna, definicao in (
+        ("nome", "TEXT NOT NULL DEFAULT ''"),
+        ("email", "TEXT NOT NULL DEFAULT ''"),
+        ("nivel", "TEXT NOT NULL DEFAULT 'DESENVOLVEDOR'"),
+    ):
+        if coluna not in colunas_dev:
+            banco.execute(f"ALTER TABLE desenvolvedores ADD COLUMN {coluna} {definicao}")
 
     # CHAT GLOBAL
     banco.execute("""
@@ -143,17 +155,40 @@ def criar_banco():
         ON eventos_site(criado_em)
     """)
 
-    # Conta de desenvolvedor opcional, configurada por variáveis de ambiente.
+    # Conta de desenvolvedor existente, configurada por variáveis de ambiente.
     dev_usuario = os.environ.get("DEVELOPER_USER", "").strip()
     dev_hash = os.environ.get("DEVELOPER_PASSWORD_HASH", "").strip()
     if dev_usuario and dev_hash:
         banco.execute(
             """
-            INSERT INTO desenvolvedores (usuario, senha_hash)
-            VALUES (?, ?)
+            INSERT INTO desenvolvedores (usuario, senha_hash, nome, email, nivel)
+            VALUES (?, ?, ?, ?, 'DESENVOLVEDOR')
             ON CONFLICT(usuario) DO UPDATE SET senha_hash = excluded.senha_hash
             """,
-            (dev_usuario, dev_hash)
+            (dev_usuario, dev_hash, dev_usuario, "")
+        )
+
+    # Conta MASTER independente. O hash é configurado como segredo no ambiente,
+    # nunca armazenado no repositório ou em texto puro no banco.
+    master_usuario = os.environ.get("MASTER_USER", "").strip()
+    master_hash = os.environ.get("MASTER_PASSWORD_HASH", "").strip()
+    if master_usuario and master_hash:
+        banco.execute(
+            """
+            INSERT INTO desenvolvedores (usuario, senha_hash, nome, email, nivel)
+            VALUES (?, ?, ?, ?, 'MASTER')
+            ON CONFLICT(usuario) DO UPDATE SET
+                senha_hash = excluded.senha_hash,
+                nome = excluded.nome,
+                email = excluded.email,
+                nivel = 'MASTER'
+            """,
+            (
+                master_usuario,
+                master_hash,
+                os.environ.get("MASTER_DISPLAY_NAME", master_usuario).strip(),
+                os.environ.get("MASTER_EMAIL", "").strip().lower()
+            )
         )
 
     # TABELA DE ITENS
@@ -3562,8 +3597,18 @@ def api_poro():
 # ==========================================================
 
 def desenvolvedor_logado():
-    usuario_configurado = os.environ.get("DEVELOPER_USER", "").strip()
-    return bool(usuario_configurado) and session.get("desenvolvedor") == usuario_configurado
+    usuario_sessao = session.get("desenvolvedor")
+    if not usuario_sessao:
+        return False
+    banco = conectar()
+    try:
+        conta = banco.execute(
+            "SELECT 1 FROM desenvolvedores WHERE usuario = ?",
+            (usuario_sessao,)
+        ).fetchone()
+        return bool(conta)
+    finally:
+        banco.close()
 
 
 def verificar_senha_desenvolvedor(senha, hash_salvo):
@@ -3662,6 +3707,7 @@ def painel_desenvolvedor():
     conteudo = f"""
     <div class="card">
         <h2>👑 PAINEL MASTER — LEAGUE OF DESGRAÇA</h2>
+        <p>Bem-vindo, {escape(session.get("desenvolvedor", "MASTER"))}.</p>
         <p>🟢 Aplicação respondeu ao abrir este painel.</p>
         <p>Visitas registradas nos últimos 7 dias: <b>{total_visitas}</b></p>
         <p>Páginas diferentes acessadas: <b>{rotas_visitadas}</b></p>
