@@ -825,6 +825,34 @@ def pagina(titulo, conteudo):
                 text-shadow: 0 0 22px rgba(116, 105, 255, .55);
             }
             header p { margin: 5px 0 0; color: #aebee5; letter-spacing: 1.2px; font-size: 12px; text-transform: uppercase; }
+            .menu-toggle {
+                position:absolute; left:20px; top:50%; transform:translateY(-50%);
+                width:46px; height:42px; display:flex; flex-direction:column;
+                justify-content:center; align-items:center; gap:6px; padding:7px;
+                margin:0; border:1px solid rgba(115,177,255,.55); border-radius:8px;
+                background:rgba(8,14,31,.88); cursor:pointer; z-index:5;
+            }
+            .menu-toggle span { display:block; width:23px; height:2px; border-radius:2px; background:#eaf7ff; transition:transform .2s, opacity .2s; }
+            .menu-overlay { position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.66); opacity:0; visibility:hidden; transition:opacity .22s,visibility .22s; }
+            .menu-drawer {
+                position:fixed; z-index:41; inset:0 auto 0 0; width:min(340px,86vw);
+                padding:22px 18px; overflow-y:auto; color:#fff;
+                background:linear-gradient(160deg,#111a32,#090d1b 72%);
+                border-right:1px solid rgba(74,178,255,.48);
+                box-shadow:18px 0 50px rgba(0,0,0,.48);
+                transform:translateX(-105%); transition:transform .25s ease;
+            }
+            body.menu-aberto .menu-overlay { opacity:1; visibility:visible; }
+            body.menu-aberto .menu-drawer { transform:translateX(0); }
+            .menu-topo { display:flex; align-items:center; gap:13px; padding:8px 4px 20px; border-bottom:1px solid rgba(120,155,255,.24); }
+            .menu-topo img { width:68px; height:68px; object-fit:cover; border-radius:50%; border:2px solid #57cfff; box-shadow:0 0 20px rgba(53,200,255,.28); }
+            .menu-topo strong { display:block; font-size:16px; letter-spacing:1px; }
+            .menu-topo small { color:#aebee5; }
+            .menu-fechar { margin-left:auto; min-width:38px; width:38px; padding:4px; }
+            .menu-links { display:grid; gap:9px; padding-top:18px; }
+            .menu-links a { display:block; padding:13px 14px; color:#eaf2ff; text-decoration:none; font-weight:800; font-size:13px; letter-spacing:.5px; border:1px solid rgba(113,146,255,.25); border-radius:8px; background:linear-gradient(120deg,rgba(34,48,82,.8),rgba(13,22,43,.95)); }
+            .menu-links a:hover { border-color:#35c8ff; background:linear-gradient(110deg,#50338d,#0b617e); }
+            @media (max-width:600px) { .menu-toggle { left:12px; top:14px; transform:none; } header { padding-left:68px; } }
             nav {
                 display: flex; align-items: center; justify-content: center;
                 flex-wrap: wrap; gap: 9px; padding: 13px 20px;
@@ -997,9 +1025,37 @@ def pagina(titulo, conteudo):
     </head>
     <body>
         <header>
+            <button class="menu-toggle" id="menuAbrir" type="button" aria-label="Abrir menu" aria-expanded="false">
+                <span></span><span></span><span></span>
+            </button>
             <h1>LEAGUE OF DESGRAÇA 😈</h1>
             <p>O campo de batalha começa aqui!</p>
         </header>
+        <div class="menu-overlay" id="menuOverlay"></div>
+        <aside class="menu-drawer" id="menuDrawer" aria-label="Menu principal" aria-hidden="true">
+            <div class="menu-topo">
+                <img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/Yasuo.png" alt="Yasuo" loading="lazy">
+                <div><strong>LEAGUE OF DESGRAÇA</strong><small>Central de batalha</small></div>
+                <button class="menu-fechar" id="menuFechar" type="button" aria-label="Fechar menu">✕</button>
+            </div>
+            <div class="menu-links">
+                <a href="/">⌂ INÍCIO</a>
+                <a href="/jogadores">♟ JOGADORES</a>
+                <a href="/campeoes">⚔ CAMPEÕES</a>
+                <a href="/itens">✦ ITENS</a>
+                <a href="/builds">♜ BUILDS</a>
+                <a href="/chat">☷ CHAT GLOBAL</a>
+                <a href="/desenvolvedor/login">♛ DESENVOLVEDOR</a>
+                {% if logado %}
+                    <a href="/perfil">◉ MEU PERFIL</a>
+                    <a href="/vincular-email">✉ VINCULAR E-MAIL</a>
+                    <a href="/sair">↪ SAIR DA CONTA</a>
+                {% else %}
+                    <a href="/login">ENTRAR</a>
+                    <a href="/cadastro">CRIAR CONTA</a>
+                {% endif %}
+            </div>
+        </aside>
         <nav>
             <a href="/">INÍCIO</a>
             <a href="/jogadores">JOGADORES</a>
@@ -1021,7 +1077,24 @@ def pagina(titulo, conteudo):
 
         <script>
         (() => {
-            const seletores = "button, .botao, .build-fonte-link, nav a, .atalho-jogo, .campeao-card, .filtro-item";
+            const abrirMenu = document.getElementById("menuAbrir");
+            const fecharMenu = document.getElementById("menuFechar");
+            const overlayMenu = document.getElementById("menuOverlay");
+            const painelMenu = document.getElementById("menuDrawer");
+            function definirMenu(aberto) {
+                document.body.classList.toggle("menu-aberto", aberto);
+                abrirMenu.setAttribute("aria-expanded", String(aberto));
+                painelMenu.setAttribute("aria-hidden", String(!aberto));
+            }
+            abrirMenu.addEventListener("click", () => definirMenu(true));
+            fecharMenu.addEventListener("click", () => definirMenu(false));
+            overlayMenu.addEventListener("click", () => definirMenu(false));
+            painelMenu.querySelectorAll("a").forEach(link => link.addEventListener("click", () => definirMenu(false)));
+            document.addEventListener("keydown", evento => {
+                if (evento.key === "Escape") definirMenu(false);
+            });
+
+            const seletores = "button, .botao, .build-fonte-link, nav a, .menu-links a, .atalho-jogo, .campeao-card, .filtro-item";
             document.addEventListener("click", (evento) => {
                 const alvo = evento.target.closest(seletores);
                 if (!alvo) return;
@@ -1228,9 +1301,6 @@ Zyra
         cards += f"""
         <a class="campeao-card"
              href="{url_perfil}"
-             onclick="window.location.assign(this.href); return false;"
-             role="link"
-             tabindex="0"
              data-nome="{nome.lower()}">
             <img
                 class="campeao-imagem"
