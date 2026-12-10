@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><radialGradient id="p"><stop stop-color="#b98aff"/><stop offset="1" stop-color="#21123e"/></radialGradient><linearGradient id="c" x2="1" y2="1"><stop stop-color="#f4d8ff"/><stop offset="1" stop-color="#8d54ce"/></linearGradient></defs>
+<rect width="512" height="512" rx="40" fill="url(#p)"/>
+<circle cx="256" cy="246" r="190" fill="none" stroke="#e5caff" stroke-width="5" opacity=".5"/>
+<path d="M94 512Q110 360 256 350Q402 360 418 512" fill="#35205d" stroke="#d9baff" stroke-width="8"/>
+<path d="M148 222Q126 80 256 72Q386 80 364 222L340 310H172Z" fill="#7040a4" stroke="#e4c7ff" stroke-width="9"/>
+<path d="M170 208Q176 105 256 105Q336 105 342 208Q332 304 256 326Q180 304 170 208Z" fill="#f1d7d4"/>
+<path d="M170 188Q185 90 256 105Q327 90 342 188L315 165 290 181 256 151 222 181 197 165Z" fill="#9b69d2"/>
+<path d="M198 224Q218 210 237 225M275 225Q294 210 314 224" fill="none" stroke="#51336e" stroke-width="9" stroke-linecap="round"/>
+<path d="M232 270Q256 286 280 270" fill="none" stroke="#9c557d" stroke-width="7" stroke-linecap="round"/>
+<path d="M122 145 150 65 202 112M390 145 362 65 310 112" fill="#c69af4" stroke="#f0dfff" stroke-width="8"/>
+<circle cx="256" cy="44" r="18" fill="#fff0a8"/><path d="M256 12V0M225 44H210M287 44H302" stroke="#fff0a8" stroke-width="6"/>
+<g fill="#f3dcff"><circle cx="90" cy="280" r="7"/><circle cx="420" cy="280" r="7"/><circle cx="120" cy="350" r="5"/><circle cx="392" cy="350" r="5"/></g>
+</svg>
