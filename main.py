@@ -946,6 +946,7 @@ def pagina(titulo, conteudo):
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="theme-color" content="#10051d">
         <title>{{ titulo }} - LEAGUE OF DESGRACA</title>
+        <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo-poro.svg') }}">
         <style>
             :root {
                 color-scheme: dark;
