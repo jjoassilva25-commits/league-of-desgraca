@@ -799,7 +799,7 @@ def pagina(titulo, conteudo):
                     radial-gradient(ellipse at 12% 5%, rgba(83, 62, 190, .27), transparent 38%),
                     radial-gradient(ellipse at 88% 18%, rgba(0, 155, 220, .16), transparent 34%),
                     linear-gradient(135deg, rgba(5, 8, 18, .88), rgba(7, 11, 24, .82)),
-                    url("{{ url_for('static', filename='wildrift2.png') }}");
+                    url("{{ url_for('static', filename='wildrift2.svg') }}");
                 background-position: center top;
                 background-size: cover;
                 background-attachment: fixed;
@@ -931,7 +931,7 @@ def pagina(titulo, conteudo):
                 display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
                 text-align: left; border: 1px solid rgba(116,151,255,.48); border-radius: 14px;
                 background: linear-gradient(90deg, rgba(6,10,24,.98), rgba(11,18,39,.84) 60%, rgba(15,28,56,.35)),
-                    url("{{ url_for('static', filename='wildrift2.png') }}") center/cover;
+                    url("{{ url_for('static', filename='wildrift2.svg') }}") center/cover;
                 box-shadow: 0 22px 55px rgba(0,0,0,.4);
             }
             .inicio-selo { color: #78dfff; font-size: 11px; letter-spacing: 2.4px; font-weight: 900; }
@@ -1216,7 +1216,7 @@ Zyra
         )
 
         if nome == "Norra":
-            imagem = "/static/norra.png"
+            imagem = "/static/norra.svg"
         else:
             imagem = (
                 "https://ddragon.leagueoflegends.com/"
@@ -1409,7 +1409,7 @@ def perfil_campeao(nome):
     }
     chave = nomes_oficiais.get(nome, nome.replace(" ", "").replace(".", ""))
     nome_html = escape(nome)
-    imagem = ("/static/norra.png" if nome == "Norra" else
+    imagem = ("/static/norra.svg" if nome == "Norra" else
               "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/" + chave + ".png")
     alvo = normalizar_nome_campeao(nome)
     slug = slug_campeao(nome)
