@@ -1866,8 +1866,8 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         # escapava a barra invertida e tratava a letra "n" como separador,
         # dividindo "Incendiar" e frases como "Runas situacionais".
         partes = [
-            parte.strip(" \\t\\r\\n•-–—")
-            for parte in re.split(r"[|,;\\n]+", texto)
+            parte.strip(" \t\r\n•-–—")
+            for parte in re.split(r"[|,;\n]+", texto)
         ]
         return [
             parte for parte in partes
