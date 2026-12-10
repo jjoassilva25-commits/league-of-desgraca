@@ -1875,7 +1875,9 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         ]
 
     def url_icone_arquivo(nome):
-        return "https://wiki.leagueoflegends.com/en-us/Special:Redirect/file/" + quote(nome)
+        # Special:FilePath do repositório de mídia da Wiki; evita redirects
+        # instáveis do domínio novo que deixavam os ícones em branco.
+        return "https://leagueoflegends.fandom.com/wiki/Special:FilePath/" + quote(nome)
 
     runas_wildrift = {
         "conquistador": "Conqueror (Wild Rift) rune.png",
@@ -1911,6 +1913,24 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         "faixa de fluxo de mana": "Manaflow Band (Wild Rift) rune.png",
         "cria-trilhas": "Pathfinder (Wild Rift) rune.png",
         "caça ardilosa": "Ingenious Hunter (Wild Rift) rune.png",
+        "coragem do colosso": "Courage of the Colossus (Wild Rift) rune.png",
+        "ice overlord": "Ice Overlord (Wild Rift) rune.png",
+        "unshakeable": "Unshakeable (Wild Rift) rune.png",
+        "inabalável": "Unshakeable (Wild Rift) rune.png",
+        "coup de grace": "Coup de Grace (Wild Rift) rune.png",
+        "golpe de misericórdia": "Coup de Grace (Wild Rift) rune.png",
+        "giant slayer": "Giant Slayer (Wild Rift) rune.png",
+        "exterminador de gigantes": "Giant Slayer (Wild Rift) rune.png",
+        "cut down": "Cut Down (Wild Rift) rune.png",
+        "last stand": "Last Stand (Wild Rift) rune.png",
+        "battle zeal": "Battle Zeal (Wild Rift) rune.png",
+        "legend: alacrity": "Legend- Alacrity (Wild Rift) rune.png",
+        "legend: tenacity": "Legend- Tenacity (Wild Rift) rune.png",
+        "legend: haste": "Legend- Haste (Wild Rift) rune.png",
+        "hubris": "Hubris (Wild Rift) rune.png",
+        "eyeball collection": "Eyeball Collector (Wild Rift) rune.png",
+        "coleção de globos oculares": "Eyeball Collector (Wild Rift) rune.png",
+        "absolute focus": "Absolute Focus (Wild Rift) rune.png",
     }
     feiticos_wildrift = {
         "flash": "Flash (Wild Rift).png",
@@ -1937,8 +1957,25 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
     campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
     habilidades = habilidades_wildrift.get(campeao_chave, {})
     secoes = []
+    # Fallback factual para Aatrox: a página pública SeeMeta, atualizada
+    # em 09/12/2026 com estatísticas de 08/12/2026, lista esta página de runas
+    # e Flash + Incendiar. Só usamos o fallback quando a fonte da build não
+    # forneceu nomes válidos; dados já preenchidos continuam prevalecendo.
+    fallback_aatrox = {
+        "runa": ["Conquistador", "Coragem do Colosso", "Ventos Revigorantes", "Perseverança", "Impacto Repentino"],
+        "feitico": ["Flash", "Incendiar"],
+    }
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
         partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
+        if tipo in fallback_aatrox and campeao_chave == "aatrox":
+            reconhecidos = []
+            catalogo = runas_wildrift if tipo == "runa" else feiticos_wildrift
+            for parte in partes:
+                chave_parte = unicodedata.normalize("NFKD", parte).encode("ascii", "ignore").decode().casefold().strip()
+                if any(unicodedata.normalize("NFKD", chave).encode("ascii", "ignore").decode().casefold().strip() == chave_parte for chave in catalogo):
+                    reconhecidos.append(parte)
+            if not reconhecidos:
+                partes = fallback_aatrox[tipo]
         # Se a fonte não entregou runas/feitiços válidos, mostrar um aviso
         # compacto em vez de criar um cartão com a frase inteira.
         if not partes:
@@ -1996,8 +2033,16 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                 '<div class="campeao-build-detalhe-item">' + imagem + fallback +
                 '<b>' + str(escape(nome)) + '</b></div>'
             )
-        secoes.append('<div class="campeao-build-detalhe-grupo"><small>' + titulo +
-                      '</small><div class="campeao-build-detalhe-lista">' + blocos + '</div></div>')
+        if blocos:
+            secoes.append('<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                          '</small><div class="campeao-build-detalhe-lista">' + blocos + '</div></div>')
+        elif tipo != "habilidade":
+            secoes.append(
+                '<div class="campeao-build-detalhe-grupo"><small>' + titulo +
+                '</small><div class="campeao-build-detalhe-lista">'
+                '<span class="campeao-build-detalhe-indisponivel">Dados não identificados na fonte</span>'
+                '</div></div>'
+            )
     return '<div class="campeao-build-detalhes-visuais">' + ''.join(secoes) + '</div>'
 
 
