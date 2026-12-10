@@ -1026,7 +1026,6 @@ def pagina(titulo, conteudo):
             @media (prefers-reduced-motion: reduce) {
                 *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
             }
-
             /* PORO — mascote e assistente flutuante */
             .poro-botao{position:fixed;right:22px;bottom:22px;z-index:1000;width:68px;height:68px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;border:2px solid #b9edff;background:radial-gradient(circle at 35% 25%,#fff,#e8f7ff 48%,#9bcde8);box-shadow:0 8px 28px #0008,0 0 24px #5dcfff6b;cursor:pointer;animation:poro-flutuar 3s ease-in-out infinite}
             .poro-botao svg{width:54px;height:54px;display:block}.poro-ponto{position:absolute;right:1px;top:1px;width:13px;height:13px;border:2px solid #081020;border-radius:50%;background:#55e69b}
@@ -1093,7 +1092,6 @@ def pagina(titulo, conteudo):
             {% endif %}
         </nav>
         <main>{{ conteudo|safe }}</main>
-
         <button class="poro-botao" id="poroAbrir" type="button" aria-label="Conversar com o PORO" aria-expanded="false">
             <svg viewBox="0 0 100 100" role="img" aria-label="Mascote PORO">
                 <path d="M23 35 15 15Q13 8 22 13L39 27Q50 22 61 27L78 13Q87 8 85 17L77 38Q87 49 84 65Q80 88 50 91Q20 88 16 65Q13 48 23 35Z" fill="#fff" stroke="#9ac7df" stroke-width="3"/>
@@ -1141,7 +1139,6 @@ def pagina(titulo, conteudo):
             }, {passive: true});
         })();
         </script>
-
         <script>
         (() => {
             const abrir=document.getElementById("poroAbrir"), fechar=document.getElementById("poroFechar");
