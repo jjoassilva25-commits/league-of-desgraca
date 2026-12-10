@@ -2509,8 +2509,12 @@ def itens():
             categoria_html = escape(categoria)
             descricao = escape(descricao_item(nome, categoria))
             id_icone = ITEM_ICONES.get(nome)
+            url_icone = (
+                id_icone if id_icone.startswith("https://")
+                else "https://assets.riftgg.app/items/" + id_icone + ".webp"
+            )
             imagem_item = (
-                f'<img class="item-imagem" src="{id_icone if id_icone.startswith("https://") else f"https://assets.riftgg.app/items/{id_icone}.webp"}" '
+                f'<img class="item-imagem" src="{url_icone}" '
                 f'alt="Ícone de {nome_html}" loading="lazy" '
                 f"onerror=\"this.style.display='none'; this.nextElementSibling.style.display='inline';\">"
                 if id_icone else ''
