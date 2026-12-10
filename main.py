@@ -2020,10 +2020,13 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
                 imagem = (
                     '<img class="campeao-build-detalhe-imagem" src="' +
                     str(escape(url_icone_arquivo(arquivo))) + '" alt="' +
-                    str(escape(nome)) + '" loading="lazy" '
-                    'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                    str(escape(nome)) + '" loading="lazy" decoding="async" '
+                    'referrerpolicy="no-referrer" '
+                    'onerror="this.onerror=null;this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
                 )
-                fallback = '<span class="campeao-build-detalhe-fallback" style="display:none">' + str(escape(nome)) + '</span>'
+                # O fallback nunca deve repetir o nome dentro do quadrado do ícone:
+                # isso causava palavras cortadas e dava a impressão de ícone quebrado.
+                fallback = '<span class="campeao-build-detalhe-fallback" style="display:none" aria-label="' + str(escape(nome)) + '">✦</span>'
             else:
                 # Para nomes desconhecidos, não inventar uma imagem nem ampliar
                 # o cartão com texto longo. O nome continua legível abaixo.
@@ -2477,10 +2480,11 @@ def perfil_campeao(nome):
     .campeao-build-detalhe-grupo {{ min-width:0; padding:10px; border:1px solid #523765; border-radius:10px; background:linear-gradient(145deg,#1c1029,#100b18); }}
     .campeao-build-detalhe-grupo>small {{ display:block; margin-bottom:8px; color:#d69cff; font-size:10px; font-weight:900; letter-spacing:1px; }}
     .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
-    .campeao-build-detalhe-item {{ box-sizing:border-box; flex:0 0 92px; width:92px; min-width:0; max-width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 5px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; overflow-wrap:normal; word-break:normal; }}
-    .campeao-build-detalhe-imagem {{ width:44px; height:44px; object-fit:contain; border-radius:7px; }}
-    .campeao-build-detalhe-fallback {{ width:44px; height:44px; display:grid; place-items:center; overflow:hidden; color:#e8c8ff; font-size:12px; font-weight:900; text-align:center; }}
+    .campeao-build-detalhe-item {{ box-sizing:border-box; flex:0 0 104px; width:104px; min-width:104px; max-width:104px; min-height:126px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:7px; padding:9px 7px; border:1px solid #69417e; border-radius:10px; background:#100b18; text-align:center; overflow:hidden; }}
+    .campeao-build-detalhe-imagem {{ display:block; flex:0 0 56px; width:56px; height:56px; object-fit:contain; border-radius:8px; }}
+    .campeao-build-detalhe-fallback {{ box-sizing:border-box; flex:0 0 56px; width:56px; height:56px; display:grid; place-items:center; border:1px solid #8d55a8; border-radius:9px; background:radial-gradient(circle at 35% 25%,#54316b,#171020 75%); color:#f0caff; font-size:30px; font-weight:900; text-align:center; }}
     .campeao-build-detalhe-sem-imagem {{ border:1px dashed #69417e; border-radius:7px; color:#8e789d; }}
+    .campeao-build-detalhe-item b {{ display:block; width:100%; min-width:0; color:#f4e9ff; font-size:11px; line-height:1.25; overflow-wrap:anywhere; word-break:normal; }}
     .campeao-build-detalhe-indisponivel {{ display:inline-block; padding:7px 10px; border:1px dashed #69417e; border-radius:8px; color:#bba8ca; font-size:11px; }}
     .campeao-build-detalhe-icone {{ width:42px; height:42px; display:grid; place-items:center; border:1px solid #9e69c1; border-radius:9px; background:radial-gradient(circle at 35% 25%,#49305e,#171020 72%); font-size:23px; }}
     .campeao-build-detalhe-habilidade {{ color:#fff; font-size:20px; font-weight:1000; font-family:Arial,sans-serif; text-shadow:0 0 10px #d52cff; }}
