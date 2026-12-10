@@ -56,7 +56,7 @@ def inserir_token_csrf(response):
 
     # Métricas de uso: ignora arquivos estáticos e rotas administrativas.
     try:
-        if not request.path.startswith(("/static/", "/desenvolvedor")):
+        if not request.path.startswith(("/static/", "/desenvolvedor")) and request.path != "/api/chat":
             banco = conectar()
             banco.execute(
                 "INSERT INTO eventos_site (rota, metodo, status) VALUES (?, ?, ?)",
@@ -79,13 +79,17 @@ SMTP_SENHA_APP = os.environ.get("SMTP_SENHA_APP", "")
 
 # BANCO DE DADOS
 def conectar():
-    banco = sqlite3.connect("jogadores.db", timeout=20)
-    banco.execute("PRAGMA busy_timeout = 20000")
+    banco = sqlite3.connect("jogadores.db", timeout=30)
+    banco.execute("PRAGMA busy_timeout = 30000")
+    banco.execute("PRAGMA synchronous = NORMAL")
     return banco
 
 
 def criar_banco():
     banco = conectar()
+    # WAL permite leituras simultâneas enquanto uma gravação acontece.
+    # O busy_timeout reduz falhas quando duas gravações coincidem.
+    banco.execute("PRAGMA journal_mode = WAL")
     cursor = banco.cursor()
 
     # TABELA DE JOGADORES
