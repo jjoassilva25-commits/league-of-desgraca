@@ -849,19 +849,30 @@ def pagina(titulo, conteudo):
             }
             body.menu-aberto .menu-overlay { opacity:1; visibility:visible; }
             body.menu-aberto .menu-drawer { transform:translateX(0); }
-            .menu-topo { display:flex; align-items:center; gap:13px; padding:8px 4px 20px; border-bottom:1px solid rgba(120,155,255,.24); }
+            .menu-topo { position:relative; display:block; padding:8px 0 20px; border-bottom:1px solid rgba(120,155,255,.24); }
             .menu-banner {
-                position:relative; flex:1; min-width:0; min-height:92px; overflow:hidden;
-                display:flex; align-items:flex-end; padding:12px 14px;
+                position:relative; isolation:isolate; width:100%; min-width:0; height:132px; overflow:hidden;
+                display:flex; align-items:flex-end; padding:14px;
                 border:1px solid rgba(87,207,255,.7); border-radius:11px;
-                background:
-                    linear-gradient(90deg,rgba(5,10,24,.94),rgba(5,10,24,.35) 72%),
-                    url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Yasuo_0.jpg") center 28%/cover;
+                background:linear-gradient(90deg,rgba(5,10,24,.72),rgba(5,10,24,.08) 72%);
                 box-shadow:0 0 20px rgba(53,200,255,.16), inset 0 0 24px rgba(0,0,0,.25);
+            }
+            .menu-banner-slide { position:absolute; inset:0; z-index:-1; background-position:center 28%; background-size:cover; opacity:0; animation:menu-banner-rotacao 24s infinite; transform:scale(1.04); }
+            .menu-banner-slide:nth-child(1) { background-image:url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Aatrox_0.jpg"); animation-delay:0s; }
+            .menu-banner-slide:nth-child(2) { background-image:url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg"); animation-delay:4s; }
+            .menu-banner-slide:nth-child(3) { background-image:url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Akali_0.jpg"); animation-delay:8s; }
+            .menu-banner-slide:nth-child(4) { background-image:url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Jinx_0.jpg"); animation-delay:12s; }
+            .menu-banner-slide:nth-child(5) { background-image:url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/LeeSin_0.jpg"); animation-delay:16s; }
+            .menu-banner-slide:nth-child(6) { background-image:url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Lux_0.jpg"); animation-delay:20s; }
+            @keyframes menu-banner-rotacao {
+                0%,16.66% { opacity:1; transform:scale(1.10); }
+                20%,100% { opacity:0; transform:scale(1.02); }
             }
             .menu-banner strong { position:relative; z-index:1; color:#fff; font-size:13px; letter-spacing:1.2px; text-shadow:0 2px 8px #000; }
             .menu-banner small { display:block; color:#b9eaff; font-size:10px; letter-spacing:1px; margin-top:2px; }
-            @media(max-width:380px) { .menu-banner { min-height:78px; padding:9px; } }
+            .menu-fechar { position:absolute; z-index:3; top:15px; right:10px; margin:0; background:rgba(4,9,20,.88); }
+            @media(max-width:380px) { .menu-banner { height:112px; padding:10px; } }
+            @media(prefers-reduced-motion:reduce) { .menu-banner-slide { animation:none; opacity:0; } .menu-banner-slide:first-child { opacity:1; } }
             .menu-topo strong { display:block; font-size:16px; letter-spacing:1px; }
             .menu-topo small { color:#aebee5; }
             .menu-fechar { margin-left:auto; min-width:38px; width:38px; padding:4px; }
@@ -1065,7 +1076,10 @@ def pagina(titulo, conteudo):
         <div class="menu-overlay" id="menuOverlay"></div>
         <aside class="menu-drawer" id="menuDrawer" aria-label="Menu principal" aria-hidden="true">
             <div class="menu-topo">
-                <div class="menu-banner" role="img" aria-label="Banner de Yasuo, campeão de League of Legends">
+                <div class="menu-banner" role="img" aria-label="Banner animado com Aatrox, Ahri, Akali, Jinx, Lee Sin e Lux">
+                    <span class="menu-banner-slide" aria-hidden="true"></span><span class="menu-banner-slide" aria-hidden="true"></span>
+                    <span class="menu-banner-slide" aria-hidden="true"></span><span class="menu-banner-slide" aria-hidden="true"></span>
+                    <span class="menu-banner-slide" aria-hidden="true"></span><span class="menu-banner-slide" aria-hidden="true"></span>
                     <div><strong>LEAGUE OF DESGRAÇA</strong><small>CENTRAL DE BATALHA</small></div>
                 </div>
                 <button class="menu-fechar" id="menuFechar" type="button" aria-label="Fechar menu">✕</button>
@@ -1707,10 +1721,10 @@ def perfil_campeao(nome):
         <section class="campeao-detalhe-secao">
             <h2>⚔️ BUILDS RECOMENDADAS</h2>
             <p>Consulte a configuração atual de itens, runas, feitiços e ordem de habilidades deste campeão.</p>
-            <a class="campeao-build-link" href="{url_build}" target="_blank" rel="noopener noreferrer">
-                VER BUILD, RUNAS E ITENS ATUALIZADOS ↗
+            <a class="campeao-build-link" href="/builds?campeao={quote(nome)}">
+                VER RECOMENDAÇÕES DENTRO DO SITE
             </a>
-            <p class="campeao-nota">A recomendação é fornecida pelo WR-META. Confira a versão do jogo e adapte os itens à partida.</p>
+            <p class="campeao-nota">As recomendações disponíveis são exibidas nesta página do League Of Desgraça. Quando ainda não houver uma build cadastrada para o campeão, isso será informado sem redirecionamento externo.</p>
         </section>
 
         {bloco_skills}
@@ -2145,6 +2159,20 @@ def itens():
 # BUILDS DOS CAMPEOES
 @app.route("/builds")
 def builds():
+    campeao_solicitado = request.args.get("campeao", "").strip()
+    if campeao_solicitado and campeao_solicitado.casefold() != "amumu":
+        nome_seguro = escape(campeao_solicitado[:50])
+        conteudo_indisponivel = f"""
+        <div class="card">
+            <h2>BUILDS DE {nome_seguro.upper()}</h2>
+            <p>Ainda não há uma recomendação de build cadastrada internamente para este campeão.</p>
+            <p>Não vamos inventar itens, runas ou estatísticas. Esta página será preenchida quando houver dados verificáveis para comparar as builds dos jogadores.</p>
+            <a class="botao" href="/campeao/{quote(campeao_solicitado)}">VOLTAR AO CAMPEÃO</a>
+            <a class="botao" href="/builds">VER BUILDS DISPONÍVEIS</a>
+        </div>
+        """
+        return pagina("Builds — " + str(nome_seguro), conteudo_indisponivel)
+
     # Imagens oficiais do Wild Rift/Riot e ícones de itens do WRMeta.
     # Se um host externo falhar, o cartão continua legível com o nome do item.
     conteudo = """
@@ -2161,8 +2189,7 @@ def builds():
             <h2>AMUMU</h2>
             <h3>SELVA — TANQUE / INICIAÇÃO</h3>
             <p>Build comunitária consultada no WRMeta. Adapte a ordem dos itens à composição inimiga.</p>
-            <a class="build-fonte-link" href="https://wrmeta.net/pt-br/champions/amumu/build/"
-               target="_blank" rel="noopener">CONSULTAR BUILD E ESTATÍSTICAS ATUAIS</a>
+            <p class="build-nota">Esta é a build de referência atualmente cadastrada no site. A comparação automática das três builds mais usadas por jogadores ainda precisa de uma fonte de dados integrada e validada.</p>
         </div>
 
         <div class="build-secao">
