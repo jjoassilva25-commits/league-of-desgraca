@@ -161,6 +161,31 @@ def criar_banco():
         )
     """)
 
+    # BUILDS PRÓPRIAS / CURADORIA EDITORIAL
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS builds_curadas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campeao TEXT NOT NULL,
+            rota TEXT NOT NULL,
+            titulo TEXT NOT NULL,
+            itens TEXT NOT NULL,
+            runas TEXT DEFAULT '',
+            feiticos TEXT DEFAULT '',
+            ordem_habilidades TEXT DEFAULT '',
+            observacao TEXT DEFAULT '',
+            fonte_nome TEXT NOT NULL,
+            fonte_url TEXT NOT NULL,
+            patch TEXT DEFAULT '',
+            prioridade INTEGER NOT NULL DEFAULT 0,
+            ativo INTEGER NOT NULL DEFAULT 1,
+            atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )
+    """)
+    banco.execute("""
+        CREATE INDEX IF NOT EXISTS idx_builds_curadas_busca
+        ON builds_curadas(campeao, rota, ativo, prioridade DESC)
+    """)
+
     # VERIFICAR COLUNAS DOS JOGADORES
     colunas = {
         linha[1]
@@ -2415,67 +2440,205 @@ def itens():
 @app.route("/builds")
 def builds():
     campeao_solicitado = request.args.get("campeao", "").strip()[:50]
-    nome = campeao_solicitado or "Todos os campeões"
-    nome_html = escape(nome)
-    slug = slug_campeao(campeao_solicitado) if campeao_solicitado else ""
+    rota_solicitada = request.args.get("rota", "").strip().lower()[:20]
+    rotas_validas = {
+        "barão": "Barão", "selva": "Selva", "meio": "Meio",
+        "atirador": "Atirador", "suporte": "Suporte"
+    }
+    rota = rotas_validas.get(rota_solicitada, "")
+    banco = conectar()
+    consulta = """
+        SELECT campeao, rota, titulo, itens, runas, feiticos,
+               ordem_habilidades, observacao, fonte_nome, fonte_url,
+               patch, prioridade, atualizado_em
+        FROM builds_curadas
+        WHERE ativo = 1
+    """
+    parametros = []
+    if campeao_solicitado:
+        consulta += " AND campeao = ?"
+        parametros.append(campeao_solicitado)
+    if rota:
+        consulta += " AND rota = ?"
+        parametros.append(rota)
+    consulta += " ORDER BY campeao COLLATE NOCASE, rota, prioridade DESC, atualizado_em DESC"
+    registros = banco.execute(consulta, parametros).fetchall()
+    banco.close()
 
-    # As fontes são abertas diretamente para consulta; não copiamos nem raspamos
-    # automaticamente builds, textos ou estatísticas de terceiros.
+    grupos = {}
+    for registro in registros:
+        chave = (registro[0], registro[1])
+        grupos.setdefault(chave, [])
+        if len(grupos[chave]) < 3:
+            grupos[chave].append(registro)
+
     links = [
-        ("Wild Rift Tools", "https://wildrifttools.com/guides/",
-         "Guias revisados, builds por função, runas, combos e posicionamento."),
-        ("Rift Nexus Brasil", "https://riftnexusbrasil.com.br/builds",
-         "Builds em português e estatísticas identificadas como servidor chinês."),
-        ("WildRiftFire", "https://www.wildriftfire.com/",
-         "Guias de campeões e estatísticas de desempenho."),
-        ("RiftGG", "https://www.riftgg.app/pt-br/champions" + ("/" + slug if slug else ""),
-         "Guias, loadouts e builds compartilhadas pela comunidade."),
-        ("JunglerGG", "https://jungler.gg/wild-rift/champion-stats/",
-         "Estatísticas de vitória, escolha e banimento por campeão.")
+        ("Wild Rift Tools", "https://wildrifttools.com/guides/", "Guias revisados, builds por função, runas, combos e posicionamento."),
+        ("Rift Nexus Brasil", "https://riftnexusbrasil.com.br/builds", "Builds em português; confira a região e o patch informados."),
+        ("WildRiftFire", "https://www.wildriftfire.com/", "Guias de campeões e estratégias da comunidade."),
+        ("RiftGG", "https://www.riftgg.app/en/champions", "Builds e guias compartilhados pela comunidade."),
+        ("Wild Rift Guides", "https://wildriftguides.gg/", "Guias e configurações publicadas por jogadores.")
     ]
-    cards = "".join(
-        '<article class="build-fonte-card"><h3>' + escape(titulo) +
-        '</h3><p>' + escape(descricao) +
-        '</p><a class="build-fonte-link" href="' + escape(url) +
-        '" target="_blank" rel="noopener noreferrer">CONSULTAR FONTE ↗</a></article>'
-        for titulo, url, descricao in links
+    fontes_html = "".join(
+        '<a class="build-fonte-link" href="' + escape(url) +
+        '" target="_blank" rel="noopener noreferrer">' + escape(nome) + ' ↗</a>'
+        for nome, url, descricao in links
     )
-    retorno = (
-        '<a class="botao" href="/campeao/' + quote(campeao_solicitado) +
-        '">VOLTAR AO CAMPEÃO</a>' if campeao_solicitado else
-        '<a class="botao" href="/campeoes">EXPLORAR CAMPEÕES</a>'
-    )
+
+    cards = ""
+    for (campeao, rota_grupo), builds_grupo in grupos.items():
+        cards += '<section class="build-grupo"><h3>' + escape(campeao) + ' — ' + escape(rota_grupo) + '</h3>'
+        for posicao, registro in enumerate(builds_grupo, 1):
+            (nome, funcao, titulo, itens, runas, feiticos, ordem, observacao,
+             fonte_nome, fonte_url, patch, prioridade, atualizado) = registro
+            lista_itens = [x.strip() for x in itens.split("|") if x.strip()]
+            itens_html = "".join('<li>' + escape(item) + '</li>' for item in lista_itens)
+            cards += f"""
+            <article class="build-card">
+                <div class="build-card-topo"><b>RECOMENDAÇÃO {posicao}</b><span>{escape(patch or 'Patch não informado')}</span></div>
+                <h4>{escape(titulo)}</h4>
+                <p><b>Itens:</b></p><ul>{itens_html or '<li>Não informado</li>'}</ul>
+                <p><b>Runas:</b> {escape(runas or 'Não informado')}</p>
+                <p><b>Feitiços:</b> {escape(feiticos or 'Não informado')}</p>
+                <p><b>Ordem de habilidades:</b> {escape(ordem or 'Não informado')}</p>
+                <p>{escape(observacao or '')}</p>
+                <p class="build-nota">Referência: {escape(fonte_nome)} · Atualizado: {escape(atualizado)}</p>
+                <a class="build-fonte-link" href="{escape(fonte_url)}" target="_blank" rel="noopener noreferrer">CONFERIR FONTE ↗</a>
+            </article>
+            """
+        cards += '</section>'
+
     conteudo = f"""
     <div class="build-container">
         <h2>BUILDS WILD RIFT 😈</h2>
-        <p>Consulta de builds e estratégias {('para ' + str(nome_html)) if campeao_solicitado else 'por campeão e rota'}.</p>
-        <div class="build-aviso">
-            As fontes abaixo são independentes. Confira o patch, a rota, o elo e a região
-            antes de comparar recomendações. Estatísticas do servidor chinês não representam
-            automaticamente o servidor brasileiro.
-        </div>
-        <div class="build-fontes-grade">{cards}</div>
-        {retorno}
-        <p class="build-nota">O League Of Desgraça não copia automaticamente o conteúdo dessas páginas.
-        As recomendações próprias serão exibidas aqui quando houver dados verificáveis e
-        autorização para reutilização.</p>
-        <p class="build-fontes">Patch oficial:
-            <a href="https://wildrift.leagueoflegends.com/en-gb/news/game-updates/wild-rift-patch-notes-7-3g/"
-            target="_blank" rel="noopener noreferrer">Notas do patch 7.3g — Riot Games</a>.
-        </p>
+        <p>Compare até três recomendações cadastradas para cada campeão e rota.</p>
+        <form method="GET" action="/builds" class="build-filtros">
+            <input name="campeao" value="{escape(campeao_solicitado)}" placeholder="Nome do campeão">
+            <select name="rota">
+                <option value="">Todas as rotas</option>
+                <option value="barão" {'selected' if rota_solicitada == 'barão' else ''}>Barão</option>
+                <option value="selva" {'selected' if rota_solicitada == 'selva' else ''}>Selva</option>
+                <option value="meio" {'selected' if rota_solicitada == 'meio' else ''}>Meio</option>
+                <option value="atirador" {'selected' if rota_solicitada == 'atirador' else ''}>Atirador</option>
+                <option value="suporte" {'selected' if rota_solicitada == 'suporte' else ''}>Suporte</option>
+            </select>
+            <button type="submit">FILTRAR BUILDS</button>
+        </form>
+        {cards if cards else '<div class="build-aviso">Ainda não há três recomendações verificadas para esta seleção. Não inventamos configurações nem apresentamos estatísticas sem amostra.</div>'}
+        <section class="build-fontes">
+            <h3>FONTES PARA PESQUISA E CONFERÊNCIA</h3>
+            <p>As páginas originais são consultadas manualmente. Não fazemos raspagem automática nem republicamos conteúdo protegido.</p>
+            <div class="build-fontes-links">{fontes_html}</div>
+        </section>
+        <p class="build-nota">As recomendações são curadas pelo League Of Desgraça. A posição indica prioridade editorial, não ranking oficial dos melhores jogadores.</p>
+        <a class="botao" href="/campeoes">VER CAMPEÕES</a>
     </div>
     <style>
-        .build-container {{ color:white; max-width:900px; margin:auto; }}
-        .build-aviso {{ padding:14px; margin:16px 0; border:2px solid #000; border-radius:12px; background:rgba(45,12,75,.78); line-height:1.5; }}
-        .build-fontes-grade {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:18px 0; }}
-        .build-fonte-card {{ padding:16px; border:2px solid #000; border-radius:12px; background:rgba(35,10,55,.82); }}
-        .build-fonte-card h3 {{ margin-top:0; color:#f0d8ff; }}
-        .build-fonte-card p,.build-nota,.build-fontes {{ color:#e7d5ff; font-size:13px; line-height:1.5; }}
-        .build-fonte-link {{ display:inline-block; margin-top:8px; color:white; background:#050505; border:2px solid #000; border-radius:8px; padding:10px 14px; text-decoration:none; font-weight:bold; }}
-        .build-fontes a {{ color:#f0d8ff; }}
+        .build-container {{color:white;max-width:950px;margin:auto}}
+        .build-filtros {{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}}
+        .build-filtros input,.build-filtros select {{flex:1 1 180px;min-width:0;padding:12px;border:2px solid #000;border-radius:8px;background:#170d20;color:white}}
+        .build-filtros button {{padding:12px 16px;background:#050505;color:white;border:2px solid #000;border-radius:8px;font-weight:bold}}
+        .build-grupo {{margin:20px 0;padding:16px;background:rgba(35,10,55,.78);border:2px solid #000;border-radius:14px}}
+        .build-grupo h3 {{margin-top:0}}
+        .build-card {{margin:12px 0;padding:15px;background:#24152f;border:1px solid #000;border-radius:10px}}
+        .build-card-topo {{display:flex;justify-content:space-between;gap:8px;color:#e7c8ff;font-size:12px}}
+        .build-card h4 {{margin:10px 0}}
+        .build-card li {{margin:4px 0}}
+        .build-nota {{color:#d9c4eb;font-size:12px;line-height:1.5}}
+        .build-aviso,.build-fontes {{padding:15px;margin:16px 0;background:rgba(45,12,75,.8);border:2px solid #000;border-radius:12px;line-height:1.5}}
+        .build-fontes-links {{display:flex;gap:8px;flex-wrap:wrap}}
+        .build-fonte-link {{display:inline-block;color:white;background:#050505;border:2px solid #000;border-radius:8px;padding:10px 12px;text-decoration:none;font-weight:bold}}
     </style>
     """
-    return pagina("Builds — " + str(nome_html), conteudo)
+    return pagina("Builds", conteudo)
+
+
+@app.route("/desenvolvedor/builds", methods=["GET", "POST"])
+def desenvolvedor_builds():
+    if not desenvolvedor_logado():
+        return redirect("/desenvolvedor/login")
+
+    mensagem = ""
+    if request.method == "POST":
+        campeao = request.form.get("campeao", "").strip()[:50]
+        rota = request.form.get("rota", "").strip()
+        titulo = request.form.get("titulo", "").strip()[:100]
+        itens = request.form.get("itens", "").strip()[:500]
+        runas = request.form.get("runas", "").strip()[:300]
+        feiticos = request.form.get("feiticos", "").strip()[:120]
+        ordem = request.form.get("ordem_habilidades", "").strip()[:120]
+        observacao = request.form.get("observacao", "").strip()[:500]
+        fonte_nome = request.form.get("fonte_nome", "").strip()[:80]
+        fonte_url = request.form.get("fonte_url", "").strip()[:300]
+        patch = request.form.get("patch", "").strip()[:30]
+        try:
+            prioridade = max(0, min(100, int(request.form.get("prioridade", "50"))))
+        except ValueError:
+            prioridade = 50
+
+        rotas_validas = ["Barão", "Selva", "Meio", "Atirador", "Suporte"]
+        dominios_validos = ("wildrifttools.com", "riftnexusbrasil.com.br", "wildriftfire.com", "riftgg.app", "wildriftguides.gg")
+        url_valida = fonte_url.startswith("https://") and any(
+            re.match(r"^https://([a-z0-9-]+\.)*" + re.escape(dominio) + r"(/|$)", fonte_url, re.IGNORECASE)
+            for dominio in dominios_validos
+        )
+        if not campeao or campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas or not titulo or not itens or not fonte_nome or not url_valida:
+            mensagem = "Confira os campos obrigatórios, o campeão, a rota e use um link HTTPS de uma das fontes listadas."
+        else:
+            banco = conectar()
+            banco.execute("""
+                INSERT INTO builds_curadas
+                (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
+                 observacao, fonte_nome, fonte_url, patch, prioridade)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (campeao, rota, titulo, itens, runas, feiticos, ordem, observacao,
+                  fonte_nome, fonte_url, patch, prioridade))
+            banco.commit()
+            banco.close()
+            mensagem = "Build cadastrada. A página pública exibirá até três recomendações por campeão e rota."
+
+    banco = conectar()
+    registros = banco.execute("""
+        SELECT id, campeao, rota, titulo, fonte_nome, patch, ativo
+        FROM builds_curadas ORDER BY campeao COLLATE NOCASE, rota, prioridade DESC, id DESC
+    """).fetchall()
+    banco.close()
+    linhas = "".join(
+        '<p><b>' + escape(str(c)) + ' — ' + escape(str(r)) + '</b>: ' +
+        escape(str(t)) + ' (' + escape(str(fonte)) + ', ' + escape(str(patch or 'patch não informado')) +
+        ') — ' + ('ativa' if ativo else 'inativa') + '</p>'
+        for _id, c, r, t, fonte, patch, ativo in registros
+    ) or "<p>Nenhuma build cadastrada ainda.</p>"
+    conteudo = f"""
+    <div class="card">
+        <h2>🛠️ CURADORIA DE BUILDS</h2>
+        <p>Cadastre configurações verificadas manualmente. A prioridade define a ordem editorial entre as três exibidas.</p>
+        <p>{escape(mensagem)}</p>
+        <form method="POST" action="/desenvolvedor/builds">
+            <input name="campeao" required placeholder="Campeão (nome oficial)">
+            <select name="rota" required>
+                <option value="">Selecione a rota</option>
+                <option>Barão</option><option>Selva</option><option>Meio</option><option>Atirador</option><option>Suporte</option>
+            </select>
+            <input name="titulo" required placeholder="Nome da configuração">
+            <textarea name="itens" required placeholder="Itens separados por | (ex.: Item 1 | Item 2 | Item 3)"></textarea>
+            <input name="runas" placeholder="Runas">
+            <input name="feiticos" placeholder="Feitiços">
+            <input name="ordem_habilidades" placeholder="Ordem de habilidades">
+            <textarea name="observacao" placeholder="Observações próprias"></textarea>
+            <input name="fonte_nome" required placeholder="Nome da fonte consultada">
+            <input name="fonte_url" required type="url" placeholder="Link HTTPS da fonte">
+            <input name="patch" placeholder="Patch (ex.: 7.3g)">
+            <input name="prioridade" type="number" min="0" max="100" value="50" placeholder="Prioridade editorial">
+            <button type="submit">CADASTRAR BUILD</button>
+        </form>
+        <h3>Builds cadastradas</h3>
+        {linhas}
+        <a class="botao" href="/desenvolvedor">VOLTAR AO PAINEL</a>
+        <a class="botao" href="/builds">VER PÁGINA PÚBLICA</a>
+    </div>
+    """
+    return pagina("Curadoria de builds", conteudo)
 
 
 # O endereço antigo do chat global leva à página inicial, onde o PORO fica disponível.
@@ -2643,6 +2806,7 @@ def painel_desenvolvedor():
         <p>Contas cadastradas: <b>{len(lista)}</b></p>
         <p>Assistente PORO: <b>integrado ao site</b></p>
         <a class="botao" href="/">ABRIR SITE COM O PORO</a>
+        <a class="botao" href="/desenvolvedor/builds">GERENCIAR BUILDS</a>
         <a class="botao" href="/desenvolvedor/sair">SAIR DO PAINEL</a>
     </div>
     <div class="card">
