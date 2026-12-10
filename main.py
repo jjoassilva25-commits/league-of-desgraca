@@ -1298,7 +1298,7 @@ def pagina(titulo, conteudo):
                 <a href="/">⌂ <span>Início</span></a><a href="/campeoes">♜ <span>Campeões</span></a><a href="/builds">⚔ <span>Builds</span></a><a href="/itens">▱ <span>Itens</span></a><a href="/jogadores">🏆 <span>Jogadores</span></a><a href="/meta">▥ <span>Meta</span></a>
             </nav>
             <form class="header-search" action="/buscar" method="get" role="search"><span>⌕</span><input type="search" name="q" placeholder="Buscar campeão, build, item..." aria-label="Buscar no site"><button type="submit">↗</button></form>
-            <a class="header-account" href="/login" aria-label="Entrar">♙</a>
+            <a class="header-account" href="{{ '/perfil' if logado else '/login' }}" aria-label="{{ 'Meu perfil' if logado else 'Entrar' }}">♙</a>
         </header>
         <div class="menu-overlay" id="menuOverlay"></div>
         <aside class="menu-drawer" id="menuDrawer" aria-label="Menu principal" aria-hidden="true">
