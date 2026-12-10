@@ -194,74 +194,236 @@ def criar_banco():
     banco.commit()
     banco.close()
 
-# PAGINA INICIAL
+# BUSCA GLOBAL E META
+CAMPEOES_PESQUISA = [
+    "Aatrox",
+    "Ahri",
+    "Akali",
+    "Akshan",
+    "Alistar",
+    "Ambessa",
+    "Amumu",
+    "Annie",
+    "Ashe",
+    "Aurelion Sol",
+    "Aurora",
+    "Bardo",
+    "Blitzcrank",
+    "Brand",
+    "Braum",
+    "Caitlyn",
+    "Camille",
+    "Cho'Gath",
+    "Corki",
+    "Darius",
+    "Diana",
+    "Dr. Mundo",
+    "Draven",
+    "Ekko",
+    "Evelynn",
+    "Ezreal",
+    "Fiddlesticks",
+    "Fiora",
+    "Fizz",
+    "Galio",
+    "Garen",
+    "Gnar",
+    "Gragas",
+    "Graves",
+    "Gwen",
+    "Hecarim",
+    "Heimerdinger",
+    "Hwei",
+    "Irelia",
+    "Janna",
+    "Jarvan IV",
+    "Jax",
+    "Jayce",
+    "Jhin",
+    "Jinx",
+    "K'Sante",
+    "Kai'Sa",
+    "Kalista",
+    "Karma",
+    "Kassadin",
+    "Katarina",
+    "Kayle",
+    "Kayn",
+    "Kennen",
+    "Kha'Zix",
+    "Kindred",
+    "Kog'Maw",
+    "Lee Sin",
+    "Leona",
+    "Lillia",
+    "Lissandra",
+    "Lucian",
+    "Lulu",
+    "Lux",
+    "Malphite",
+    "Maokai",
+    "Master Yi",
+    "Mel",
+    "Milio",
+    "Miss Fortune",
+    "Mordekaiser",
+    "Morgana",
+    "Nami",
+    "Nasus",
+    "Nautilus",
+    "Nidalee",
+    "Nilah",
+    "Nocturne",
+    "Norra",
+    "Nunu e Willump",
+    "Olaf",
+    "Orianna",
+    "Ornn",
+    "Pantheon",
+    "Poppy",
+    "Pyke",
+    "Rakan",
+    "Rammus",
+    "Rek'Sai",
+    "Rell",
+    "Renekton",
+    "Rengar",
+    "Riven",
+    "Rumble",
+    "Ryze",
+    "Samira",
+    "Senna",
+    "Seraphine",
+    "Sett",
+    "Shen",
+    "Shyvana",
+    "Singed",
+    "Sion",
+    "Sivir",
+    "Skarner",
+    "Smolder",
+    "Sona",
+    "Soraka",
+    "Swain",
+    "Sylas",
+    "Syndra",
+    "Taliyah",
+    "Talon",
+    "Teemo",
+    "Thresh",
+    "Tristana",
+    "Tryndamere",
+    "Twisted Fate",
+    "Twitch",
+    "Urgot",
+    "Varus",
+    "Vayne",
+    "Veigar",
+    "Vel'Koz",
+    "Vex",
+    "Vi",
+    "Viego",
+    "Viktor",
+    "Vladimir",
+    "Volibear",
+    "Warwick",
+    "Wukong",
+    "Xayah",
+    "Xin Zhao",
+    "Yasuo",
+    "Yone",
+    "Yunara",
+    "Yuumi",
+    "Zed",
+    "Zeri",
+    "Ziggs",
+    "Zilean",
+    "Zoe",
+    "Zyra"
+]
 
+@app.route("/buscar")
+def buscar():
+    termo = request.args.get("q", "").strip()[:70]
+    normalizar = lambda valor: unicodedata.normalize("NFKD", valor).encode("ascii", "ignore").decode("ascii").casefold()
+    encontrados = [nome for nome in CAMPEOES_PESQUISA if termo and normalizar(termo) in normalizar(nome)]
+    if not termo:
+        conteudo = """<section class="card"><h1>Busca do League Of Desgraça</h1><p>Digite o nome de um campeão ou explore as seções do portal.</p><a class="botao" href="/campeoes">Explorar campeões</a> <a class="botao" href="/builds">Ver builds</a> <a class="botao" href="/itens">Ver itens</a></section>"""
+    elif encontrados:
+        itens = "".join(f'<a class="resultado-busca" href="/campeao/{quote(nome)}"><span>⚔</span><b>{escape(nome)}</b><span>Ver campeão →</span></a>' for nome in encontrados)
+        conteudo = f'<section class="card"><span class="inicio-selo">RESULTADOS DA BUSCA</span><h1>Resultados para “{escape(termo)}”</h1><div class="resultados-busca">{itens}</div></section>'
+    else:
+        conteudo = f'<section class="card"><span class="inicio-selo">NENHUM RESULTADO</span><h1>Não encontramos “{escape(termo)}”</h1><p>Tente outro nome ou navegue pelas seções do portal.</p><a class="botao" href="/campeoes">Ver campeões</a> <a class="botao" href="/builds">Explorar builds</a></section>'
+    return pagina("Busca", conteudo)
+
+
+@app.route("/meta")
+def meta():
+    conteudo = """
+    <section class="meta-hero">
+        <span class="inicio-selo">ESTRATÉGIA E EVOLUÇÃO</span>
+        <h1>Meta do Wild Rift</h1>
+        <p>Encontre campeões para estudar, explore combinações e consulte as builds disponíveis no portal.</p>
+        <div class="inicio-acoes"><a class="botao" href="/builds">Explorar builds</a><a class="botao botao-secundario" href="/campeoes">Ver campeões</a></div>
+    </section>
+    <section class="meta-grid">
+        <a class="atalho-jogo" href="/campeoes"><span class="atalho-icone">⚔</span><span class="atalho-texto"><b>Campeões</b><small>Conheça os estilos de jogo.</small></span></a>
+        <a class="atalho-jogo" href="/builds"><span class="atalho-icone">▱</span><span class="atalho-texto"><b>Builds</b><small>Consulte combinações disponíveis.</small></span></a>
+        <a class="atalho-jogo" href="/itens"><span class="atalho-icone">✦</span><span class="atalho-texto"><b>Itens</b><small>Veja efeitos e possibilidades.</small></span></a>
+    </section>
+    <p class="meta-nota">As tendências mudam conforme atualizações e balanceamentos. Consulte as páginas de campeões e builds para conferir as informações disponíveis.</p>
+    """
+    return pagina("Meta", conteudo)
+
+
+# PAGINA INICIAL
 @app.route("/")
 def inicio():
+    if "usuario" in session:
+        saudacao = f'Bem-vindo de volta, {escape(session["usuario"])}!'
+        acao_conta = '<a class="hero-cta hero-cta-secundario" href="/perfil">Meu perfil <span>→</span></a>'
+    else:
+        saudacao = "O seu hub completo de <em>Wild Rift!</em>"
+        acao_conta = '<a class="hero-cta hero-cta-secundario" href="/cadastro">Criar minha conta <span>→</span></a>'
 
     atalhos = """
-    <section class="inicio-atalhos">
-        <a class="atalho-jogo" href="/campeoes">
-            <span class="atalho-icone icone-campeoes" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><path d="M32 5 39 19 55 22 44 34 47 51 32 43 17 51 20 34 9 22 25 19Z"/><path d="M32 17v22M21 28h22"/></svg>
-            </span>
-            <span class="atalho-texto"><b>CAMPEÕES</b><small>Conheça os guerreiros</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
-        <a class="atalho-jogo" href="/itens">
-            <span class="atalho-icone icone-itens" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><path d="M32 6 53 19 46 48 32 58 18 48 11 19Z"/><path d="m11 19 21 13 21-13M32 32v26M22 13l10 19 10-19"/></svg>
-            </span>
-            <span class="atalho-texto"><b>ITENS</b><small>Monte sua estratégia</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
-        <a class="atalho-jogo" href="/builds">
-            <span class="atalho-icone icone-builds" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><path d="M32 6 52 14V29C52 42 43 52 32 58 21 52 12 42 12 29V14Z"/><path d="m22 32 7 7 14-16"/></svg>
-            </span>
-            <span class="atalho-texto"><b>BUILDS</b><small>Prepare sua combinação</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
-        <a class="atalho-jogo" href="/jogadores">
-            <span class="atalho-icone icone-jogadores" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><circle cx="24" cy="22" r="10"/><circle cx="44" cy="25" r="8"/><path d="M6 54c1-12 8-18 18-18s17 6 18 18M39 40c10-3 18 3 19 14"/></svg>
-            </span>
-            <span class="atalho-texto"><b>JOGADORES</b><small>Veja o ranking da comunidade</small></span>
-            <span class="atalho-seta">›</span>
-        </a>
+    <section class="inicio-atalhos" aria-label="Áreas do portal">
+        <a class="atalho-jogo" href="/campeoes"><span class="atalho-icone">♜</span><span class="atalho-texto"><b>Campeões</b><small>Veja todos os campeões do Wild Rift.</small></span></a>
+        <a class="atalho-jogo" href="/builds"><span class="atalho-icone">⚔</span><span class="atalho-texto"><b>Builds</b><small>As melhores combinações disponíveis.</small></span></a>
+        <a class="atalho-jogo" href="/itens"><span class="atalho-icone">▱</span><span class="atalho-texto"><b>Itens</b><small>Conheça os itens e efeitos.</small></span></a>
+        <a class="atalho-jogo" href="/jogadores"><span class="atalho-icone">🏆</span><span class="atalho-texto"><b>Ranking</b><small>Veja os jogadores da comunidade.</small></span></a>
+        <a class="atalho-jogo" href="/meta"><span class="atalho-icone">▥</span><span class="atalho-texto"><b>Meta</b><small>Tendências e estratégias em destaque.</small></span></a>
     </section>
     """
-
-    if "usuario" in session:
-        usuario = escape(session["usuario"])
-        boas_vindas = f"""
-        <div class="inicio-hero">
-            <span class="inicio-selo">PORTAL DA COMUNIDADE</span>
-            <h2>Bem-vindo, {usuario}! 😈</h2>
-            <p>Você está dentro do League Of Desgraça. Escolha seu próximo desafio!</p>
-            <div class="inicio-acoes">
-                <a class="botao" href="/perfil">MEU PERFIL</a>
-                <a class="botao botao-secundario" href="/jogadores">VER JOGADORES</a>
-            </div>
+    destaques = """
+    <section class="destaques-semana">
+        <div class="secao-titulo"><h2><span>ϟ</span> Destaques da Semana</h2><a href="/campeoes">Ver mais <b>›</b></a></div>
+        <div class="destaques-grade">
+            <a class="destaque-campeao" href="/campeao/Aatrox"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Aatrox_0.jpg" alt="Aatrox" loading="lazy"><span><b>Aatrox</b><small>O campeão Darkin</small></span></a>
+            <a class="destaque-campeao" href="/campeao/Jinx"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Jinx_0.jpg" alt="Jinx" loading="lazy"><span><b>Jinx</b><small>A Mina-Louca de Zaun</small></span></a>
+            <a class="destaque-campeao" href="/campeao/Yasuo"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Yasuo_0.jpg" alt="Yasuo" loading="lazy"><span><b>Yasuo</b><small>O Imperdoável</small></span></a>
+            <a class="destaque-campeao" href="/campeao/Ahri"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg" alt="Ahri" loading="lazy"><span><b>Ahri</b><small>A Raposa de Nove Caudas</small></span></a>
         </div>
-        """
-    else:
-        boas_vindas = """
-        <div class="inicio-hero">
-            <span class="inicio-selo">SUA CENTRAL GAMER</span>
-            <h2>LEAGUE OF DESGRAÇA 😈</h2>
-            <p>Sua comunidade gamer começa aqui. Entre na arena, descubra campeões e prepare sua próxima vitória!</p>
-            <div class="inicio-acoes">
-                <a class="botao" href="/cadastro">CRIAR CONTA</a>
-                <a class="botao botao-secundario" href="/login">FAZER LOGIN</a>
-            </div>
+    </section>
+    """
+    conteudo = f"""
+    <section class="home-hero">
+        <div class="hero-mascote"><img src="/static/logo-poro.svg" alt="Poro mascote do League Of Desgraça"></div>
+        <div class="hero-copy">
+            <span class="hero-coroa">♛</span><span class="hero-overline">LEAGUE OF</span>
+            <h1>DESGRAÇA</h1><h2>{saudacao}</h2>
+            <p>Builds, campeões, itens, meta, ranking, dicas e muito mais para você evoluir no Wild Rift.</p>
+            <div class="hero-acoes"><a class="hero-cta" href="/campeoes"><span>⚔</span> Explorar Campeões <b>›</b></a><a class="hero-cta hero-cta-secundario" href="/meta"><span>↗</span> Ver o Meta Atual <b>›</b></a>{acao_conta}</div>
         </div>
-        """
-
-    return pagina("Início", boas_vindas + atalhos)
+    </section>
+    {atalhos}
+    {destaques}
+    """
+    return pagina("Início", conteudo)
 
 
 # CADASTRO
+
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
 
