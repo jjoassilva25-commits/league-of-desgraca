@@ -2755,14 +2755,14 @@ Disallow: /recuperar-senha
 Disallow: /redefinir-senha
 Disallow: /api/
 
-Sitemap: https://league-of-desgraca.onrender.com/sitemap.xml
+Sitemap: https://www.leagueofdesgraca.com.br/sitemap.xml
 """
     return conteudo, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 @app.route("/sitemap.xml")
 def sitemap_xml():
-    base = request.url_root.rstrip("/")
+    base = "https://www.leagueofdesgraca.com.br"
     paginas_publicas = [
         ("", "1.0"),
         ("/campeoes", "0.9"),
@@ -2947,7 +2947,7 @@ def adicionar_metadados_seo(response):
                 "/recuperar-senha", "/redefinir-senha"
             ))
             robots = "noindex, nofollow" if noindex else "index, follow"
-            url_canonica = escape(request.url_root.rstrip("/") + request.path)
+            url_canonica = escape("https://www.leagueofdesgraca.com.br" + request.path)
             descricao = (
                 "League Of Desgraça: guias, campeões, builds, itens e ranking "
                 "da comunidade de Wild Rift."
