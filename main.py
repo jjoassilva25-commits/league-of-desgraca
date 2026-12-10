@@ -1879,51 +1879,42 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
         # Runas: usar os arquivos WebP do catálogo visual do Wild Rift Core.
         # O redirect antigo da Wiki falhava em vários navegadores móveis.
         if "rune" in arquivo.casefold():
-            nome_runa = re.sub(r"\\s*\\(Wild Rift\\)\\s*rune\\.png$", "", arquivo, flags=re.I).strip()
-            aliases = {
-                "Conqueror": "Conqueror",
-                "Demolish": "Demolish",
-                "Bone Plating": "Bone Plating",
-                "Overgrowth": "Overgrowth",
-                "Sudden Impact": "Sudden Impact",
-                "Triumph": "Triumph",
-                "Brutal": "Brutal",
-                "Weakness": "Weakness",
-                "Second Wind": "Second Wind",
-                "Perseverance": "Perseverance",
-                "Aery": "Aery",
-                "Electrocute": "Electrocute",
-                "Phase Rush": "Phase Rush",
-                "Fleet Footwork": "Fleet Footwork",
-                "Grasp of the Undying": "Grasp of the Undying",
-                "Aftershock": "Aftershock",
-                "Lethal Tempo": "Lethal Tempo",
-                "First Strike": "First Strike",
-                "Font of Life": "Font of Life",
-                "Courage of the Colossus": "Courage of the Colossus",
-                "Nullifying Orb": "Nullifying Orb",
-                "Loyalty": "Loyalty",
-                "Revitalize": "Revitalize",
-                "Scorch": "Scorch",
-                "Shield Bash": "Shield Bash",
-                "Sweet Tooth": "Sweet Tooth",
-                "Transcendence": "Transcendence",
-                "Nimbus Cloak": "Nimbus Cloak",
-                "Manaflow Band": "Manaflow Band",
-                "Pathfinder": "Pathfinder",
-                "Ingenious Hunter": "Ingenious Hunter",
-                "Unshakeable": "Unshakeable",
-                "Coup de Grace": "Coup de Grace",
-                "Giant Slayer": "Giant Slayer",
-                "Cut Down": "Cut Down",
-                "Last Stand": "Last Stand",
-                "Battle Zeal": "Battle Zeal",
-                "Hubris": "Hubris",
-                "Eyeball Collector": "Eyeball Collector",
-                "Absolute Focus": "Absolute Focus",
+            nome_runa = re.sub(r"\s*\(Wild Rift\)\s*rune\.png$", "", arquivo, flags=re.I).strip()
+            arquivos_runa = {
+                "Conqueror": "Conqueror.webp",
+                "Demolish": "Demolish.webp",
+                "Overgrowth": "Overgrowth.webp",
+                "Perseverance": "Perseverance.webp",
+                "Electrocute": "Electrocute.webp",
+                "Transcendence": "Transcendence.webp",
+                "Scorch": "Scorch.webp",
+                "Bone Plating": "bone_plating.webp",
+                "Sudden Impact": "sudden_impact.webp",
+                "Coup de Grace": "coup_de_grace.webp",
+                "Giant Slayer": "giant_slayer.webp",
+                "Second Wind": "second_wind.webp",
+                "Fleet Footwork": "fleet_footwork.webp",
+                "Phase Rush": "phase_rush.webp",
+                "Grasp of the Undying": "grasp_of_the_undying.webp",
+                "Lethal Tempo": "lethal_tempo.webp",
+                "First Strike": "first_strike.webp",
+                "Font of Life": "font_of_life.webp",
+                "Courage of the Colossus": "courage_of_the_colossus.webp",
+                "Nullifying Orb": "nullifying_orb.webp",
+                "Shield Bash": "shield_bash.webp",
+                "Sweet Tooth": "sweet_tooth.webp",
+                "Nimbus Cloak": "nimbus_cloak.webp",
+                "Manaflow Band": "manaflow_band.webp",
+                "Ingenious Hunter": "ingenious_hunter.webp",
+                "Eyeball Collector": "eyeball_collector.webp",
+                "Absolute Focus": "absolute_focus.webp",
+                "Unshakeable": "unshakeable.webp",
+                "Last Stand": "last_stand.webp",
+                "Battle Zeal": "battle_zeal.webp",
+                "Hubris": "hubris.webp",
             }
-            canonico = aliases.get(nome_runa, nome_runa)
-            return "https://wildriftcore.com/assets/images/runes-local/" + quote(canonico) + ".webp"
+            arquivo_runa = arquivos_runa.get(nome_runa, nome_runa.lower().replace(" ", "_") + ".webp")
+            return "https://wildriftcore.com/assets/images/runes-local/" + quote(arquivo_runa)
         # Feitiços de invocador: ícones estáveis de Data Dragon como fallback.
         feitiços = {
             "flash": "SummonerFlash",
@@ -1942,8 +1933,8 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
             "purificar": "SummonerBoost",
             "smite": "SummonerSmite",
         }
-        nome_base = re.sub(r"\\s*\\(Wild Rift\\).*?$", "", arquivo, flags=re.I).strip().casefold()
-        nome_base = re.sub(r"\\.png$", "", nome_base, flags=re.I).strip()
+        nome_base = re.sub(r"\s*\(Wild Rift\).*?$", "", arquivo, flags=re.I).strip().casefold()
+        nome_base = re.sub(r"\.png$", "", nome_base, flags=re.I).strip()
         spell = feitiços.get(nome_base)
         if spell:
             return "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/" + spell + ".png"
