@@ -1795,6 +1795,141 @@ def carregar_estatisticas_campeoes():
     return dados
 
 
+def renderizar_builds_recomendadas(campeao):
+    """Monta cards visuais com builds reais cadastradas e amostras válidas."""
+    banco = conectar()
+    try:
+        registros = banco.execute("""
+            SELECT rota, titulo, itens, runas, feiticos, ordem_habilidades,
+                   observacao, fonte_nome, fonte_url, patch, amostra_inicio,
+                   amostra_fim, partidas, vitorias_amostra, presenca
+            FROM builds_curadas
+            WHERE ativo = 1
+              AND campeao = ?
+              AND amostra_inicio <> ''
+              AND amostra_fim >= date('now', '-20 days', 'localtime')
+              AND amostra_fim <= date('now', 'localtime')
+              AND partidas >= 30
+              AND vitorias_amostra BETWEEN 0 AND partidas
+            ORDER BY amostra_fim DESC
+        """, (campeao,)).fetchall()
+    finally:
+        banco.close()
+
+    unicas = {}
+    for registro in registros:
+        chave = (
+            registro[0].casefold(), registro[1].strip().casefold(),
+            registro[2].strip().casefold(), registro[3].strip().casefold()
+        )
+        if chave not in unicas or registro[11] > unicas[chave][11]:
+            unicas[chave] = registro
+
+    classificadas = []
+    for registro in unicas.values():
+        partidas = int(registro[12] or 0)
+        vitorias = int(registro[13] or 0)
+        if partidas < 30 or vitorias > partidas:
+            continue
+        classificadas.append((
+            pontuacao_confiavel_build(vitorias, partidas),
+            partidas, (vitorias / partidas) * 100, registro
+        ))
+    classificadas.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+    if not classificadas:
+        return """
+        <section class="campeao-detalhe-secao campeao-builds">
+            <div class="campeao-builds-cabecalho">
+                <div><span class="campeao-builds-selo">GUIA DE MONTAGEM</span>
+                <h2>⚔️ BUILDS RECOMENDADAS</h2></div>
+            </div>
+            <div class="campeao-build-vazio">
+                <span class="campeao-build-vazio-icone">🧩</span>
+                <div><h3>Estamos preparando esta montagem</h3>
+                <p>Ainda não existe uma build verificada deste campeão com amostra válida nos últimos 20 dias. Quando uma configuração for cadastrada, os itens aparecerão aqui em sequência, com seus ícones, runas, feitiços e ordem de compra.</p></div>
+            </div>
+            <p class="campeao-nota">Para evitar recomendações inventadas, esta área só exibe configurações cadastradas com pelo menos 30 partidas e fonte identificada.</p>
+        </section>
+        """
+
+    catalogo = {}
+    for linha in CATALOGO_ITENS:
+        partes = linha.split("|")
+        if len(partes) == 3:
+            catalogo[partes[0].strip().casefold()] = partes[2].strip()
+
+    cards = ""
+    for posicao, (_, partidas, taxa, registro) in enumerate(classificadas[:3], 1):
+        (rota, titulo, itens, runas, feiticos, ordem, observacao,
+         fonte_nome, fonte_url, patch, inicio, fim, total_partidas,
+         total_vitorias, presenca) = registro
+        nomes_itens = [parte.strip() for parte in itens.split("|") if parte.strip()]
+        visuais_itens = ""
+        for indice, nome_item in enumerate(nomes_itens[:6], 1):
+            id_icone = ITEM_ICONES.get(nome_item)
+            url_icone = (
+                id_icone if isinstance(id_icone, str) and id_icone.startswith("https://")
+                else ("https://assets.riftgg.app/items/" + id_icone + ".webp" if id_icone else "")
+            )
+            categoria_item = catalogo.get(nome_item.casefold(), "")
+            fallback = "👢" if categoria_item == "Botas" else (
+                "🛡️" if categoria_item == "Defesa" else (
+                    "🔮" if categoria_item == "Magia" else "⚔️"
+                )
+            )
+            imagem = (
+                '<img src="' + str(escape(url_icone)) + '" alt="" loading="lazy" '
+                'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                if url_icone else ""
+            )
+            visuais_itens += (
+                '<div class="campeao-build-item">'
+                '<span class="campeao-build-item-numero">' + str(indice) + '</span>'
+                '<div class="campeao-build-item-imagem">' + imagem +
+                '<span class="campeao-build-item-fallback" style="display:' +
+                ('none' if url_icone else 'grid') + '">' + fallback + '</span></div>'
+                '<b>' + str(escape(nome_item)) + '</b></div>'
+            )
+
+        percentual = f"{taxa:.1f}%"
+        cards += (
+            '<article class="campeao-build-card">'
+            '<div class="campeao-build-card-topo"><span>BUILD #' + str(posicao) +
+            ' · ' + str(escape(rota)) + '</span><span>' + str(escape(patch or "Patch não informado")) + '</span></div>'
+            '<h3>' + str(escape(titulo)) + '</h3>'
+            '<p class="campeao-build-legenda">Ordem sugerida de compra dentro da partida</p>'
+            '<div class="campeao-build-itens">' + visuais_itens + '</div>'
+            '<div class="campeao-build-detalhes">'
+            '<div><small>RUNAS</small><b>' + str(escape(runas or "Não informadas")) + '</b></div>'
+            '<div><small>FEITIÇOS</small><b>' + str(escape(feiticos or "Não informados")) + '</b></div>'
+            '<div><small>HABILIDADES</small><b>' + str(escape(ordem or "Não informada")) + '</b></div>'
+            '</div>'
+            '<div class="campeao-build-estatisticas"><span><b>' + percentual +
+            '</b><small>taxa de vitória</small></span><span><b>' + str(partidas) +
+            '</b><small>partidas analisadas</small></span><span><b>' +
+            str(escape(inicio)) + ' — ' + str(escape(fim)) +
+            '</b><small>período da amostra</small></span></div>'
+            + ('<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>' if observacao else '')
+            + '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
+            ' · ' + str(int(total_vitorias)) + '/' + str(partidas) + ' vitórias</p>'
+            + '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+            '" target="_blank" rel="noopener noreferrer">CONFERIR FONTE ↗</a>'
+            + '</article>'
+        )
+
+    return (
+        '<section class="campeao-detalhe-secao campeao-builds">'
+        '<div class="campeao-builds-cabecalho"><div>'
+        '<span class="campeao-builds-selo">GUIA DE MONTAGEM</span>'
+        '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
+        '<p>Veja os itens na sequência de compra e prepare sua configuração para a partida.</p>'
+        '</div></div>' + cards +
+        '<p class="campeao-nota">As recomendações usam amostras registradas nos últimos 20 dias, com pelo menos 30 partidas por configuração. A ordem visual segue a sequência cadastrada; confirme situações e efeitos no cliente do jogo.</p>'
+        '</section>'
+    )
+
+
 @app.route("/campeao/<nome>")
 def perfil_campeao(nome):
     nome = nome.strip()
@@ -1970,14 +2105,7 @@ def perfil_campeao(nome):
             </div>
         </section>
 
-        <section class="campeao-detalhe-secao">
-            <h2>⚔️ BUILDS RECOMENDADAS</h2>
-            <p>Consulte a configuração atual de itens, runas, feitiços e ordem de habilidades deste campeão.</p>
-            <a class="campeao-build-link" href="/builds?campeao={quote(nome)}">
-                VER RECOMENDAÇÕES DENTRO DO SITE
-            </a>
-            <p class="campeao-nota">As recomendações disponíveis são exibidas nesta página do League Of Desgraça. Quando ainda não houver uma build cadastrada para o campeão, isso será informado sem redirecionamento externo.</p>
-        </section>
+        {renderizar_builds_recomendadas(nome)}
 
         {bloco_skills}
 
@@ -2010,7 +2138,44 @@ def perfil_campeao(nome):
     .campeao-detalhe-secao {{ margin:18px 0; padding:18px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }}
     .campeao-brasil {{ border-color:#245b36; }}
     .campeao-detalhe-secao h2 {{ margin-top:0; }}
-    .campeao-build-link {{ display:inline-block; padding:12px 16px; margin:8px 0; background:#050505; color:#fff; border:2px solid #000; border-radius:8px; text-decoration:none; font-weight:bold; }}
+    .campeao-builds {{ overflow:hidden; }}
+    .campeao-builds-cabecalho {{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }}
+    .campeao-builds-cabecalho h2 {{ margin:5px 0; }}
+    .campeao-builds-selo {{ color:#e6a6ff; font-size:11px; font-weight:900; letter-spacing:1.4px; }}
+    .campeao-build-card {{ margin:14px 0; padding:15px; border:1px solid #8750a8; border-radius:13px; background:linear-gradient(145deg,rgba(48,20,68,.96),rgba(15,10,25,.98)); box-shadow:0 8px 22px #0005; }}
+    .campeao-build-card-topo {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#e7baff; font-size:11px; font-weight:900; letter-spacing:.5px; }}
+    .campeao-build-card h3 {{ margin:9px 0 3px; color:#fff; font-size:20px; }}
+    .campeao-build-legenda {{ margin:0 0 13px; color:#cbb8dc; font-size:12px; }}
+    .campeao-build-itens {{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }}
+    .campeao-build-item {{ min-width:0; position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px 4px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
+    .campeao-build-item-numero {{ position:absolute; top:4px; left:5px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:#a82de0; color:#fff; font-size:10px; font-weight:900; }}
+    .campeao-build-item-imagem {{ width:54px; height:54px; display:grid; place-items:center; overflow:hidden; border:1px solid #9e69c1; border-radius:9px; background:#21152d; }}
+    .campeao-build-item-imagem img {{ width:100%; height:100%; object-fit:contain; }}
+    .campeao-build-item-fallback {{ width:100%; height:100%; place-items:center; font-size:25px; }}
+    .campeao-build-item b {{ color:#f4e9ff; font-size:10px; line-height:1.25; overflow-wrap:anywhere; }}
+    .campeao-build-detalhes {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }}
+    .campeao-build-detalhes div {{ display:flex; flex-direction:column; gap:5px; padding:10px; border:1px solid #523765; border-radius:8px; background:#160e20; min-width:0; }}
+    .campeao-build-detalhes small {{ color:#d69cff; font-size:10px; font-weight:900; }}
+    .campeao-build-detalhes b {{ color:#fff; font-size:12px; overflow-wrap:anywhere; }}
+    .campeao-build-estatisticas {{ display:flex; justify-content:space-around; flex-wrap:wrap; gap:12px; margin-top:12px; padding:11px; border-radius:8px; background:#0b0810; }}
+    .campeao-build-estatisticas span {{ display:flex; flex-direction:column; gap:3px; text-align:center; }}
+    .campeao-build-estatisticas b {{ color:#e5a2ff; font-size:16px; }}
+    .campeao-build-estatisticas small {{ color:#cbb8dc; font-size:10px; }}
+    .campeao-build-observacao {{ color:#f1ddff; font-size:13px; line-height:1.45; }}
+    .campeao-build-fonte {{ display:inline-block; margin-top:8px; padding:9px 12px; border:1px solid #a34bd1; border-radius:8px; color:#fff; background:#08060c; text-decoration:none; font-size:11px; font-weight:900; }}
+    .campeao-build-vazio {{ display:flex; align-items:center; gap:14px; padding:16px; border:1px dashed #9861b5; border-radius:12px; background:#170d22; }}
+    .campeao-build-vazio-icone {{ font-size:36px; }}
+    .campeao-build-vazio h3 {{ margin:0 0 5px; color:#f0d5ff; }}
+    .campeao-build-vazio p {{ margin:0; line-height:1.5; }}
+    @media(max-width:520px) {{
+        .campeao-build-card {{ padding:10px; }}
+        .campeao-build-itens {{ gap:5px; }}
+        .campeao-build-item {{ padding:7px 2px; }}
+        .campeao-build-item-imagem {{ width:42px; height:42px; }}
+        .campeao-build-item b {{ font-size:9px; }}
+        .campeao-build-detalhes {{ grid-template-columns:1fr; }}
+        .campeao-build-estatisticas {{ justify-content:space-between; }}
+    }}
     .campeao-stat-linha {{ display:grid; grid-template-columns:1.1fr repeat(4,1fr); gap:8px; padding:12px 8px; margin:8px 0; background:#1a1023; border:1px solid #080808; border-radius:8px; font-size:13px; }}
     .campeao-stat-linha span {{ display:flex; flex-direction:column; gap:4px; }}
     .campeao-stat-linha strong {{ color:#e0bdff; }}
