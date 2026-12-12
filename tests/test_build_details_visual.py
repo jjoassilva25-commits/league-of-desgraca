@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import main
 
@@ -32,12 +33,22 @@ class BuildDetailsOriginalIconTests(unittest.TestCase):
         self.assertEqual(html.count('alt="Incendiar"'), 1)
 
     def test_aatrox_skill_icons_follow_the_requested_order(self):
-        html = main.renderizar_detalhes_build("", "", "Q > E > W", "Aatrox")
+        with patch.object(main, "carregar_icones_habilidades_build", return_value={}):
+            html = main.renderizar_detalhes_build("", "", "Q > E > W", "Aatrox")
         self.assertIn("Aatrox%20The%20Darkin%20Blade%20WR.png", html)
         self.assertIn("Aatrox%20Umbral%20Dash%20WR.png", html)
         self.assertIn("Aatrox%20Infernal%20Chains%20WR.png", html)
         self.assertLess(html.index("Darkin%20Blade"), html.index("Umbral%20Dash"))
         self.assertLess(html.index("Umbral%20Dash"), html.index("Infernal%20Chains"))
+
+    def test_official_remote_skill_icons_are_not_wrapped_as_wiki_filenames(self):
+        with patch.object(
+            main, "carregar_icones_habilidades_build",
+            return_value={"Q": "https://cdn.example/ahri-q.png"}
+        ):
+            html = main.renderizar_detalhes_build("", "", "Q", "Ahri")
+        self.assertIn('src="https://cdn.example/ahri-q.png"', html)
+        self.assertNotIn("Special:Redirect/file/https", html)
 
     def test_editorial_rune_note_does_not_become_a_huge_icon_tile(self):
         html = main.renderizar_detalhes_build(

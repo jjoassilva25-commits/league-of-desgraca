@@ -260,40 +260,11 @@ def criar_banco():
             UNIQUE(campeao, rota, titulo, fonte_url)
         )
     """)
-    builds_aatrox = [
-        ("Aatrox", "Barão", "Padrão — sustain e duelos",
-         "Eclipse|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
-         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
-         "Flash|Incendiar", "Q > E > W",
-         "Montagem editorial para lutas prolongadas e duelos. A fonte indica a situação de uso: enfrentar dois ou mais duelistas.",
-         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
-        ("Aatrox", "Barão", "Contra tanques — penetração e shred",
-         "Céu Dividido|Cutelo Negro|Ruptor Divino|Dança da Morte|Eclipse|Botas Galvanizadas de Aço",
-         "Runas situacionais: mantenha a página recomendada do campeão e adapte contra a composição adversária.",
-         "Flash|Incendiar", "Q > E > W",
-         "Montagem editorial anti-resistência para partidas contra dois ou mais tanques. A fonte não publica uma taxa de vitória específica desta configuração.",
-         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
-        ("Aatrox", "Barão", "Sustain — briga prolongada",
-         "Céu Dividido|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
-         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
-         "Flash|Incendiar", "Q > E > W",
-         "Variação de sustain indicada pela fonte para lutas prolongadas. Os feitiços comuns são apresentados separadamente como referência estatística.",
-         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07")
-    ]
-    for build in builds_aatrox:
-        banco.execute("""
-            INSERT INTO builds_externas
-            (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
-             observacao, fonte_nome, fonte_url, patch, data_fonte)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(campeao, rota, titulo, fonte_url) DO UPDATE SET
-                itens=excluded.itens, runas=excluded.runas,
-                feiticos=excluded.feiticos,
-                ordem_habilidades=excluded.ordem_habilidades,
-                observacao=excluded.observacao, patch=excluded.patch,
-                data_fonte=excluded.data_fonte,
-                atualizado_em=datetime('now', 'localtime')
-        """, build)
+    # Builds editoriais não são pré-preenchidas para um único campeão.
+    # Cada registro externo deve entrar por uma fonte identificável e ser
+    # exibido com sua data; isso evita dar vantagem artificial ao Aatrox
+    # em instalações novas. Registros já existentes no banco são preservados.
+
 
     # VERIFICAR COLUNAS DOS JOGADORES
     colunas = {
@@ -1908,6 +1879,36 @@ def slug_campeao(nome):
     return texto
 
 
+
+def carregar_icones_habilidades_build(campeao):
+    """Obtém os ícones Q/W/E/R da ficha pública de cada campeão."""
+    try:
+        base = "https://timlindeijer.github.io/wildrift-stats/data/"
+        catalogo = buscar_json_wr(base + "champions.json", "catalogo_campeoes")
+        alvo = normalizar_nome_campeao(campeao)
+        registro = next(
+            (item for item in catalogo.get("champions", [])
+             if normalizar_nome_campeao(item.get("name", "")) == alvo),
+            None
+        )
+        if not registro or not registro.get("heroId"):
+            return {}
+        dados = buscar_json_wr(
+            base + "abilities/" + str(registro["heroId"]) + ".json",
+            "habilidades_" + str(registro["heroId"])
+        )
+        slots = {"1": "Q", "2": "W", "3": "E", "ultimate": "R"}
+        resultado = {}
+        for habilidade in dados.get("abilities", []):
+            tecla = slots.get(str(habilidade.get("slot", "")).lower())
+            icone = habilidade.get("icon")
+            if tecla and isinstance(icone, str) and icone.startswith("https://"):
+                resultado[tecla] = icone
+        return resultado
+    except Exception:
+        # A indisponibilidade da fonte não deve derrubar a página do campeão.
+        return {}
+
 def carregar_estatisticas_campeoes():
     """Lê o snapshot público diário do servidor chinês; mantém cache por 30 min."""
     agora = time.time()
@@ -2102,7 +2103,9 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao="", incluir=None):
         }
     }
     campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
-    habilidades = habilidades_wildrift.get(campeao_chave, {})
+    habilidades = carregar_icones_habilidades_build(campeao) if campeao else {}
+    if not habilidades:
+        habilidades = habilidades_wildrift.get(campeao_chave, {})
     secoes = []
     tipos_incluir = set(incluir) if incluir is not None else {"runa", "feitico", "habilidade"}
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
@@ -2142,11 +2145,15 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao="", incluir=None):
             elif tipo == "habilidade":
                 arquivo = habilidades.get(nome.upper())
             if arquivo:
+                url_imagem = (
+                    arquivo if str(arquivo).startswith("https://")
+                    else url_icone_arquivo(arquivo)
+                )
                 imagem = (
                     '<img class="campeao-build-detalhe-imagem" src="' +
-                    str(escape(url_icone_arquivo(arquivo))) + '" alt="' +
+                    str(escape(url_imagem)) + '" alt="' +
                     str(escape(nome)) + '" loading="lazy" decoding="async" '
-                    'onerror="this.onerror=null;this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                    + '>'
                 )
                 fallback = '<span class="campeao-build-detalhe-fallback" style="display:none" aria-label="' + str(escape(nome)) + '">✦</span>'
             else:
@@ -2180,7 +2187,8 @@ def renderizar_builds_externas(campeao):
                    observacao, fonte_nome, fonte_url, patch, data_fonte
             FROM builds_externas
             WHERE campeao = ?
-            ORDER BY data_fonte DESC, titulo COLLATE NOCASE
+            ORDER BY CASE WHEN fonte_nome = 'League Of Desgraça' THEN 0 ELSE 1 END,
+                     data_fonte DESC, titulo COLLATE NOCASE
         """, (campeao,)).fetchall()
     finally:
         banco.close()
@@ -2222,17 +2230,19 @@ def renderizar_builds_externas(campeao):
             renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
             '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
-            ' · Dados da fonte: ' + str(escape(data_fonte)) +
-            ' · Guia editorial; não representa taxa de vitória individual desta build. Feitiços comuns consultados separadamente no SeeMeta (Diamante+, servidor chinês, 8/12/2026).</p>'
-            '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
-            '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
-            '<a class="campeao-build-fonte" href="https://wildriftcore.com/en/champions/' + str(escape(slug_campeao(campeao))) + '/builds/" target="_blank" rel="noopener noreferrer">VER GUIA ATUALIZADO DO CAMPEÃO ↗</a>'
-            '</article>'
+            ' · Dados cadastrados em: ' + str(escape(data_fonte)) +
+            ' · Guia editorial; não representa taxa de vitória individual desta build.</p>'
+            + (('<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+                '">ABRIR PERFIL DO CAMPEÃO ↗</a>') if fonte_nome == "League Of Desgraça" else
+               ('<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+                '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
+                '<a class="campeao-build-fonte" href="https://wildriftcore.com/en/champions/' + str(escape(slug_campeao(campeao))) + '/builds/" target="_blank" rel="noopener noreferrer">VER GUIA ATUALIZADO DO CAMPEÃO ↗</a>'))
+            + '</article>'
         )
     return (
         '<section class="campeao-detalhe-secao campeao-builds">'
         '<div class="campeao-builds-cabecalho"><div>'
-        '<span class="campeao-builds-selo">GUIAS EXTERNOS VERIFICADOS</span>'
+        '<span class="campeao-builds-selo">' + ('BUILDS DO LEAGUE OF DESGRAÇA' if all(registro[7] == "League Of Desgraça" for registro in registros) else 'BUILDS E GUIAS CADASTRADOS') + '</span>'
         '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
         '<p>Montagens ilustrativas com itens, runas, feitiços e habilidades.</p>'
         '</div></div>' + cards +
@@ -2413,6 +2423,9 @@ def perfil_campeao(nome):
     data_stats = "Não disponível"
     erro_stats = False
     bloco_skills = ""
+    titulo_campeao = ""
+    papeis_campeao = []
+    classificacoes_campeao = {}
 
     try:
         base_wr = "https://timlindeijer.github.io/wildrift-stats/data/"
@@ -2421,6 +2434,9 @@ def perfil_campeao(nome):
                            if normalizar_nome_campeao(c.get("name", "")) == alvo
                            or normalizar_nome_campeao(c.get("slug", "")) == normalizar_nome_campeao(slug)), None)
         if campeao_wr:
+            titulo_campeao = str(campeao_wr.get("title") or "")
+            papeis_campeao = campeao_wr.get("roles") or campeao_wr.get("lanes") or []
+            classificacoes_campeao = campeao_wr.get("ratings") or {}
             habilidades_wr, historico_wr = carregar_ficha_wr(campeao_wr["heroId"])
 
             nomes_slots = {
@@ -2529,6 +2545,45 @@ def perfil_campeao(nome):
         </section>
         """
 
+    mapa_papeis = {
+        "baron": "Barão", "top": "Barão", "jungle": "Selva",
+        "mid": "Meio", "duo": "Atirador", "adc": "Atirador",
+        "dragon": "Atirador", "support": "Suporte"
+    }
+    papeis_visuais = []
+    if isinstance(papeis_campeao, (list, tuple)):
+        for papel in papeis_campeao:
+            rotulo = mapa_papeis.get(str(papel).lower(), str(papel).title())
+            if rotulo and rotulo not in papeis_visuais:
+                papeis_visuais.append(rotulo)
+    nomes_classificacoes = {
+        "difficulty": "Dificuldade", "damage": "Dano",
+        "toughness": "Resistência", "utility": "Utilidade"
+    }
+    cards_classificacoes = []
+    if isinstance(classificacoes_campeao, dict):
+        for chave_rating, rotulo in nomes_classificacoes.items():
+            valor = classificacoes_campeao.get(chave_rating)
+            if isinstance(valor, (int, float)) and 1 <= valor <= 3:
+                cards_classificacoes.append(
+                    '<span class="campeao-rating"><b>' + rotulo +
+                    '</b><strong>' + str(int(valor)) + '/3</strong></span>'
+                )
+    papeis_html = "".join(
+        '<span class="campeao-papel">' + str(escape(papel)) + '</span>'
+        for papel in papeis_visuais
+    ) or '<span class="campeao-papel">Papel não informado pela fonte</span>'
+    ratings_html = "".join(cards_classificacoes)
+    bloco_identidade = (
+        '<section class="campeao-painel campeao-identidade-dados">'
+        '<span class="campeao-selo">IDENTIDADE E ESTILO</span>'
+        '<h2>' + (str(escape(titulo_campeao)) if titulo_campeao else 'Sobre o campeão') + '</h2>'
+        '<div class="campeao-papeis">' + papeis_html + '</div>'
+        + ('<div class="campeao-ratings">' + ratings_html + '</div>' if ratings_html else '')
+        + '<p class="campeao-nota">Papéis e classificações exibidos conforme o catálogo público de referência. A escala de classificação vai de 1 a 3.</p>'
+        '</section>'
+    )
+
     bloco_stats_br = """
         <section class="campeao-detalhe-secao campeao-brasil">
             <h2>🇧🇷 ESTATÍSTICAS — SERVIDOR BRASILEIRO</h2>
@@ -2602,7 +2657,7 @@ def perfil_campeao(nome):
                     <p class="campeao-etiqueta">ENCICLOPÉDIA DE CAMPEÕES</p>
                     <h1>{nome_html}</h1>
                     <div class="campeao-tags"><span>⚔️ CAMPEÃO</span><span>◈ WILD RIFT</span></div>
-                    <p>A Espada, a magia e a estratégia. Consulte builds, runas, habilidades e informações para preparar sua próxima partida.</p>
+                    <p>Consulte habilidades ilustradas, funções, builds, runas, feitiços e estatísticas disponíveis para este campeão.</p>
                 </div>
             </div>
         </section>
@@ -2617,6 +2672,7 @@ def perfil_campeao(nome):
 
         <div class="campeao-grade">
             <main class="campeao-coluna-principal">
+                {bloco_identidade}
                 <div id="campeao-builds" class="campeao-ancora">
                     {renderizar_builds_recomendadas(nome)}
                 </div>
@@ -2704,6 +2760,12 @@ def perfil_campeao(nome):
     .campeao-pagina .campeao-estatisticas .campeao-detalhe-secao {{ padding:0; border:0; background:transparent; box-shadow:none; }}
     .campeao-link-acao {{ display:inline-block; margin-top:8px; padding:9px 13px; border:1px solid #9a4dc0; border-radius:9px; color:#fff; background:#301044; text-decoration:none; font-size:12px; font-weight:900; }}
     .campeao-pagina .campeao-skill-card {{ background:#150d20; border-color:#63317b; }}
+    .campeao-papeis,.campeao-ratings {{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }}
+    .campeao-papel,.campeao-rating {{ display:inline-flex; align-items:center; gap:7px; padding:8px 11px; border:1px solid #8242a0; border-radius:10px; background:#21102f; color:#f7eaff; }}
+    .campeao-rating strong {{ color:#f3bdff; font-size:16px; }}
+    .campeao-rating b {{ font-size:12px; }}
+    .campeao-pagina .campeao-skill-icone {{ width:68px; height:68px; object-fit:contain; padding:5px; border:1px solid #754092; border-radius:13px; background:#21102f; }}
+    .campeao-pagina .campeao-build-detalhe-imagem {{ object-fit:contain; padding:3px; border:1px solid #754092; border-radius:10px; background:#21102f; }}
     .campeao-pagina .campeao-fontes,.campeao-pagina .campeao-nota {{ color:#cbb9d8; line-height:1.5; }}
     @media(max-width:900px) {{
         .campeao-grade {{ grid-template-columns:minmax(0,1fr); }}
@@ -3363,6 +3425,62 @@ def pontuacao_confiavel_build(vitorias, partidas):
     return (centro - margem) / denominador
 
 
+def renderizar_builds_internas_publicas(campeao=None, rota=None):
+    """Lista builds editoriais próprias, sem misturá-las com ranking estatístico."""
+    banco = conectar()
+    try:
+        consulta = """
+            SELECT campeao, rota, titulo, itens, runas, feiticos,
+                   ordem_habilidades, observacao, patch, data_fonte, atualizado_em, id
+            FROM builds_externas
+            WHERE fonte_nome = 'League Of Desgraça'
+        """
+        parametros = []
+        if campeao:
+            consulta += " AND campeao = ?"
+            parametros.append(campeao)
+        if rota:
+            consulta += " AND rota = ?"
+            parametros.append(rota)
+        consulta += " ORDER BY campeao COLLATE NOCASE, rota, atualizado_em DESC, id DESC"
+        registros = banco.execute(consulta, parametros).fetchall()
+    finally:
+        banco.close()
+    unicas = {}
+    for registro in registros:
+        chave = tuple(str(valor or "").strip().casefold() for valor in registro[:8])
+        if chave not in unicas:
+            unicas[chave] = registro
+    if not unicas:
+        return ""
+    cards = []
+    for registro in unicas.values():
+        nome, funcao, titulo, itens, runas, feiticos, ordem, observacao, patch, data, atualizado, _id = registro
+        lista_itens = [parte.strip() for parte in str(itens or "").split("|") if parte.strip()]
+        itens_html = "".join("<li>" + str(escape(item)) + "</li>" for item in lista_itens)
+        cards.append(
+            '<article class="build-card build-card-interna">'
+            '<div class="build-card-topo"><b>LEAGUE OF DESGRAÇA · ' + str(escape(funcao)) +
+            '</b><span>' + str(escape(patch or "Patch não informado")) + '</span></div>'
+            '<h4>' + str(escape(titulo)) + ' — ' + str(escape(nome)) + '</h4>'
+            '<p><b>Itens na ordem sugerida:</b></p><ol>' + (itens_html or "<li>Não informado</li>") + '</ol>'
+            '<p><b>Runas:</b> ' + str(escape(runas or "Não informadas")) + '</p>'
+            '<p><b>Feitiços:</b> ' + str(escape(feiticos or "Não informados")) + '</p>'
+            '<p><b>Ordem de habilidades:</b> ' + str(escape(ordem or "Não informada")) + '</p>'
+            + ('<p>' + str(escape(observacao)) + '</p>' if observacao else '') +
+            '<p class="build-nota">Conteúdo editorial próprio · Atualizado: ' +
+            str(escape(atualizado or data or "Data não informada")) +
+            ' · Não representa estatística de partidas.</p>'
+            '<a class="build-fonte-link" href="/campeao/' + quote(str(nome), safe="") +
+            '">ABRIR PERFIL DO CAMPEÃO ↗</a></article>'
+        )
+    return (
+        '<section class="build-grupo build-grupo-interno"><h3>BUILDS DO LEAGUE OF DESGRAÇA</h3>'
+        '<p>Configurações cadastradas e mantidas pela conta MASTER. Separadas do ranking estatístico.</p>'
+        + "".join(cards) + '</section>'
+    )
+
+
 @app.route("/builds")
 def builds():
     campeao_solicitado = request.args.get("campeao", "").strip()[:50]
@@ -3473,7 +3591,12 @@ def builds():
             </select>
             <button type="submit">FILTRAR BUILDS</button>
         </form>
-        {cards if cards else '<div class="build-aviso">Ainda não há amostras válidas para formar o ranking. Cada build precisa de pelo menos 30 partidas, vitórias e datas reais dentro dos últimos 20 dias. Não inventamos dados.</div>'}
+        {renderizar_builds_internas_publicas(campeao_solicitado or None, rota or None)}
+        <section class="build-ranking-estatistico">
+            <h3>RANKING ESTATÍSTICO</h3>
+            <p>Somente configurações com amostras reais verificadas entram neste ranking. Builds editoriais próprias aparecem separadas acima.</p>
+            {cards if cards else '<div class="build-aviso">Ainda não há amostras válidas para formar o ranking. Cada build precisa de pelo menos 30 partidas, vitórias e datas reais dentro dos últimos 20 dias. Não inventamos dados.</div>'}
+        </section>
         <section class="build-fontes">
             <h3>FONTES PARA PESQUISA E CONFERÊNCIA</h3>
             <p>As fontes são consultadas e registradas manualmente. Não fazemos raspagem automática nem republicamos conteúdo protegido. Dados de campeão sem detalhamento por build não entram neste ranking.</p>
@@ -3496,6 +3619,11 @@ def builds():
         .build-grupo {{margin:20px 0;padding:16px;background:rgba(35,10,55,.78);border:2px solid #000;border-radius:14px}}
         .build-grupo h3 {{margin-top:0}}
         .build-card {{margin:12px 0;padding:15px;background:#24152f;border:1px solid #000;border-radius:10px}}
+        .build-grupo-interno {{border-color:#7e56d8;background:linear-gradient(145deg,rgba(35,18,58,.95),rgba(12,18,35,.96))}}
+        .build-grupo-interno>p {{color:#d7c8ef}}
+        .build-card-interna {{border-color:#8d68dc;background:linear-gradient(145deg,#26183d,#111a30)}}
+        .build-ranking-estatistico {{margin-top:24px;padding-top:10px;border-top:1px solid #72519a}}
+        .build-ranking-estatistico>h3 {{color:#d7b4ff}}
         .build-card-topo {{display:flex;justify-content:space-between;gap:8px;color:#e7c8ff;font-size:12px}}
         .build-card h4 {{margin:10px 0}}
         .build-card li {{margin:4px 0}}
@@ -3510,7 +3638,10 @@ def builds():
 
 @app.route("/desenvolvedor/builds", methods=["GET", "POST"])
 def desenvolvedor_builds():
-    if not desenvolvedor_logado():
+    # Curadoria de builds é exclusiva da conta MASTER.
+    if not master_logado():
+        if desenvolvedor_logado():
+            return pagina("Acesso restrito", '<div class="card"><h2>Área exclusiva MASTER</h2><p>Somente a conta MASTER pode cadastrar builds oficiais do League Of Desgraça.</p><a href="/desenvolvedor">Voltar ao painel</a></div>'), 403
         return redirect("/desenvolvedor/login")
 
     mensagem = ""
@@ -3523,79 +3654,52 @@ def desenvolvedor_builds():
         feiticos = request.form.get("feiticos", "").strip()[:120]
         ordem = request.form.get("ordem_habilidades", "").strip()[:120]
         observacao = request.form.get("observacao", "").strip()[:500]
-        fonte_nome = request.form.get("fonte_nome", "").strip()[:80]
-        fonte_url = request.form.get("fonte_url", "").strip()[:300]
         patch = request.form.get("patch", "").strip()[:30]
-        amostra_inicio = request.form.get("amostra_inicio", "").strip()
-        amostra_fim = request.form.get("amostra_fim", "").strip()
-        try:
-            partidas = int(request.form.get("partidas", "0"))
-            vitorias_amostra = int(request.form.get("vitorias_amostra", "0"))
-            presenca = float(request.form.get("presenca", "0") or 0)
-            prioridade = max(0, min(100, int(request.form.get("prioridade", "50"))))
-            inicio_dt = datetime.strptime(amostra_inicio, "%Y-%m-%d").date()
-            fim_dt = datetime.strptime(amostra_fim, "%Y-%m-%d").date()
-            hoje = datetime.now().date()
-            amostra_valida = (
-                inicio_dt <= fim_dt and fim_dt <= hoje and
-                fim_dt >= hoje - timedelta(days=20)
-            )
-            numeros_validos = (
-                30 <= partidas <= 100000000 and
-                0 <= vitorias_amostra <= partidas and
-                0 <= presenca <= 100
-            )
-        except (TypeError, ValueError):
-            amostra_valida = False
-            numeros_validos = False
-            partidas = vitorias_amostra = 0
-            presenca = 0
-            prioridade = 50
-
         rotas_validas = ["Barão", "Selva", "Meio", "Atirador", "Suporte"]
-        dominios_validos = ("wildrifttools.com", "riftnexusbrasil.com.br", "wildriftfire.com", "riftgg.app", "wildriftguides.gg")
-        url_valida = fonte_url.startswith("https://") and any(
-            re.match(r"^https://([a-z0-9-]+\.)*" + re.escape(dominio) + r"(/|$)", fonte_url, re.IGNORECASE)
-            for dominio in dominios_validos
-        )
-        if (not campeao or campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas
-                or not titulo or not itens or not fonte_nome or not url_valida
-                or not amostra_valida or not numeros_validos):
-            mensagem = "Confira os campos. Informe datas reais dentro dos últimos 20 dias, pelo menos 30 partidas, vitórias válidas e uma fonte HTTPS permitida."
+        if (campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas
+                or not titulo or not itens):
+            mensagem = "Confira o campeão, a rota, o título e a sequência de itens."
         else:
+            fonte_url = "https://leagueofdesgraca.com.br/campeao/" + quote(campeao, safe="")
             banco = conectar()
             banco.execute("""
-                INSERT INTO builds_curadas
+                INSERT INTO builds_externas
                 (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
-                 observacao, fonte_nome, fonte_url, patch, prioridade,
-                 amostra_inicio, amostra_fim, partidas, vitorias_amostra, presenca)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (campeao, rota, titulo, itens, runas, feiticos, ordem, observacao,
-                  fonte_nome, fonte_url, patch, prioridade, amostra_inicio, amostra_fim,
-                  partidas, vitorias_amostra, presenca))
+                 observacao, fonte_nome, fonte_url, patch, data_fonte)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'League Of Desgraça', ?, ?, date('now', 'localtime'))
+                ON CONFLICT(campeao, rota, titulo, fonte_url) DO UPDATE SET
+                    itens = excluded.itens,
+                    runas = excluded.runas,
+                    feiticos = excluded.feiticos,
+                    ordem_habilidades = excluded.ordem_habilidades,
+                    observacao = excluded.observacao,
+                    patch = excluded.patch,
+                    data_fonte = excluded.data_fonte,
+                    atualizado_em = datetime('now', 'localtime')
+            """, (campeao, rota, titulo, itens, runas, feiticos, ordem,
+                  observacao, fonte_url, patch))
             banco.commit()
             banco.close()
-            mensagem = "Amostra registrada. A classificação pública será recalculada automaticamente."
+            mensagem = "Build interna salva! Ela será exibida como conteúdo oficial do League Of Desgraça, sem estatísticas inventadas."
 
     banco = conectar()
     registros = banco.execute("""
-        SELECT id, campeao, rota, titulo, fonte_nome, patch, ativo,
-               amostra_inicio, amostra_fim, partidas, vitorias_amostra, presenca
-        FROM builds_curadas ORDER BY campeao COLLATE NOCASE, rota, amostra_fim DESC, id DESC
+        SELECT id, campeao, rota, titulo, patch, data_fonte
+        FROM builds_externas
+        WHERE fonte_nome = 'League Of Desgraça'
+        ORDER BY campeao COLLATE NOCASE, rota, data_fonte DESC, id DESC
     """).fetchall()
     banco.close()
     linhas = "".join(
         '<p><b>' + escape(str(c)) + ' — ' + escape(str(r)) + '</b>: ' +
-        escape(str(t)) + ' (' + escape(str(fonte)) + ', ' + escape(str(patch or 'patch não informado')) +
-        ') · ' + escape(str(v or 0)) + '/' + escape(str(p or 0)) + ' vitórias/partidas · amostra ' +
-        escape(str(di or 'sem data')) + ' a ' + escape(str(df or 'sem data')) +
-        ' — ' + ('ativa' if ativo else 'inativa') + '</p>'
-        for _id, c, r, t, fonte, patch, ativo, di, df, p, v, pres in registros
-    ) or "<p>Nenhuma build cadastrada ainda.</p>"
+        escape(str(t)) + ' · ' + escape(str(patch or 'patch não informado')) +
+        ' · ' + escape(str(data or 'sem data')) + '</p>'
+        for _id, c, r, t, patch, data in registros
+    ) or "<p>Nenhuma build interna cadastrada ainda.</p>"
     conteudo = f"""
     <div class="card">
-        <h2>🛠️ CURADORIA E AMOSTRAS DE BUILDS</h2>
-        <p>Registre uma configuração e os dados reais da amostra por build. A classificação usa os últimos 20 dias e exige pelo menos 30 partidas.</p>
+        <h2>👑 BUILDS OFICIAIS — MASTER</h2>
+        <p>Somente a conta MASTER pode cadastrar e atualizar configurações. O conteúdo é armazenado no banco do próprio League Of Desgraça.</p>
         <p>{escape(mensagem)}</p>
         <form method="POST" action="/desenvolvedor/builds">
             <input name="campeao" required placeholder="Campeão (nome oficial)">
@@ -3603,35 +3707,22 @@ def desenvolvedor_builds():
                 <option value="">Selecione a rota</option>
                 <option>Barão</option><option>Selva</option><option>Meio</option><option>Atirador</option><option>Suporte</option>
             </select>
-            <input name="titulo" required placeholder="Nome da configuração">
-            <textarea name="itens" required placeholder="Itens separados por | (ex.: Item 1 | Item 2 | Item 3)"></textarea>
+            <input name="titulo" required placeholder="Nome da build">
+            <textarea name="itens" required placeholder="Itens separados por | (Item 1 | Item 2 | Item 3)"></textarea>
             <input name="runas" placeholder="Runas">
             <input name="feiticos" placeholder="Feitiços">
-            <input name="ordem_habilidades" placeholder="Ordem de habilidades">
-            <textarea name="observacao" placeholder="Observações próprias"></textarea>
-            <input name="fonte_nome" required placeholder="Nome da fonte consultada">
-            <input name="fonte_url" required type="url" placeholder="Link HTTPS da fonte">
-            <input name="patch" placeholder="Patch (ex.: patch atual)">
-            <label>Início da amostra (AAAA-MM-DD)</label>
-            <input name="amostra_inicio" type="date" required>
-            <label>Fim da amostra (AAAA-MM-DD)</label>
-            <input name="amostra_fim" type="date" required>
-            <label>Total de partidas da build</label>
-            <input name="partidas" type="number" min="30" max="100000000" required>
-            <label>Vitórias nessa amostra</label>
-            <input name="vitorias_amostra" type="number" min="0" required>
-            <label>Presença/uso (%, se a fonte informar)</label>
-            <input name="presenca" type="number" min="0" max="100" step="0.1" value="0">
-            <input name="prioridade" type="number" min="0" max="100" value="50" placeholder="Prioridade editorial (não altera o ranking)">
-            <button type="submit">REGISTRAR AMOSTRA REAL</button>
+            <input name="ordem_habilidades" placeholder="Ordem de habilidades (Q > E > W)">
+            <textarea name="observacao" placeholder="Quando usar, pontos fortes e observações"></textarea>
+            <input name="patch" placeholder="Patch de referência">
+            <button type="submit">SALVAR BUILD NO SITE</button>
         </form>
-        <h3>Builds e amostras cadastradas</h3>
+        <h3>Builds internas cadastradas</h3>
         {linhas}
         <a class="botao" href="/desenvolvedor">VOLTAR AO PAINEL</a>
         <a class="botao" href="/builds">VER PÁGINA PÚBLICA</a>
     </div>
     """
-    return pagina("Curadoria de builds", conteudo)
+    return pagina("Builds oficiais — MASTER", conteudo)
 
 
 # O endereço antigo do chat global leva à página inicial, onde o PORO fica disponível.
@@ -3723,6 +3814,22 @@ def desenvolvedor_logado():
     try:
         conta = banco.execute(
             "SELECT 1 FROM desenvolvedores WHERE usuario = ?",
+            (usuario_sessao,)
+        ).fetchone()
+        return bool(conta)
+    finally:
+        banco.close()
+
+
+def master_logado():
+    """Somente a conta MASTER pode cadastrar ou administrar builds do site."""
+    usuario_sessao = session.get("desenvolvedor")
+    if not usuario_sessao:
+        return False
+    banco = conectar()
+    try:
+        conta = banco.execute(
+            "SELECT 1 FROM desenvolvedores WHERE usuario = ? AND nivel = 'MASTER'",
             (usuario_sessao,)
         ).fetchone()
         return bool(conta)
