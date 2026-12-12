@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import main
 
@@ -32,7 +33,8 @@ class BuildDetailsOriginalIconTests(unittest.TestCase):
         self.assertEqual(html.count('alt="Incendiar"'), 1)
 
     def test_aatrox_skill_icons_follow_the_requested_order(self):
-        html = main.renderizar_detalhes_build("", "", "Q > E > W", "Aatrox")
+        with patch.object(main, "carregar_icones_habilidades_build", return_value={}):
+            html = main.renderizar_detalhes_build("", "", "Q > E > W", "Aatrox")
         self.assertIn("Aatrox%20The%20Darkin%20Blade%20WR.png", html)
         self.assertIn("Aatrox%20Umbral%20Dash%20WR.png", html)
         self.assertIn("Aatrox%20Infernal%20Chains%20WR.png", html)
