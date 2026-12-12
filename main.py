@@ -1928,7 +1928,7 @@ def carregar_estatisticas_campeoes():
     return dados
 
 
-def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
+def renderizar_detalhes_build(runas, feiticos, ordem, campeao="", incluir=None):
     """Renderiza ícones reais de Wild Rift para runas, feitiços e habilidades."""
     def tokens(valor):
         # Observações editoriais não são nomes de runas ou feitiços.
@@ -2104,7 +2104,10 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
     campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
     habilidades = habilidades_wildrift.get(campeao_chave, {})
     secoes = []
+    tipos_incluir = set(incluir) if incluir is not None else {"runa", "feitico", "habilidade"}
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
+        if tipo not in tipos_incluir:
+            continue
         partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
         # Se a fonte não entregou runas/feitiços válidos, mostrar um aviso
         # compacto em vez de criar um cartão com a frase inteira.
@@ -2543,12 +2546,13 @@ def perfil_campeao(nome):
     # O banner usa a arte individual do campeão; builds e estatísticas continuam vindo das fontes cadastradas.
     splash = "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/" + quote(chave, safe="") + "_0.jpg"
 
-    resumo_configuracao = ""
+    resumo_runas = ""
+    resumo_feiticos = ""
     try:
         banco_resumo = conectar()
         try:
             linha_resumo = banco_resumo.execute("""
-                SELECT runas, feiticos, ordem_habilidades
+                SELECT runas, feiticos
                 FROM builds_curadas
                 WHERE ativo = 1 AND campeao = ?
                   AND amostra_inicio <> ''
@@ -2560,7 +2564,7 @@ def perfil_campeao(nome):
             """, (nome,)).fetchone()
             if not linha_resumo:
                 linha_resumo = banco_resumo.execute("""
-                    SELECT runas, feiticos, ordem_habilidades
+                    SELECT runas, feiticos
                     FROM builds_externas
                     WHERE campeao = ?
                     ORDER BY data_fonte DESC
@@ -2569,18 +2573,23 @@ def perfil_campeao(nome):
         finally:
             banco_resumo.close()
         if linha_resumo:
-            resumo_configuracao = renderizar_detalhes_build(
-                linha_resumo[0], linha_resumo[1], linha_resumo[2], nome
+            resumo_runas = renderizar_detalhes_build(
+                linha_resumo[0], "", "", nome, incluir={"runa"}
+            )
+            resumo_feiticos = renderizar_detalhes_build(
+                "", linha_resumo[1], "", nome, incluir={"feitico"}
             )
     except Exception:
-        resumo_configuracao = ""
+        resumo_runas = ""
+        resumo_feiticos = ""
 
-    if not resumo_configuracao:
-        resumo_configuracao = (
-            '<p class="campeao-nota">Runas e feitiços ainda não possuem uma configuração '
-            'validada cadastrada para este campeão. Consulte os detalhes das builds quando '
-            'uma fonte verificável estiver disponível.</p>'
-        )
+    aviso_configuracao = (
+        '<p class="campeao-nota">Ainda não há configuração verificada cadastrada para este campeão.</p>'
+    )
+    if not resumo_runas:
+        resumo_runas = aviso_configuracao
+    if not resumo_feiticos:
+        resumo_feiticos = aviso_configuracao
 
     conteudo = f"""
     <div class="campeao-pagina">
@@ -2640,9 +2649,15 @@ def perfil_campeao(nome):
                 </section>
 
                 <section id="campeao-configuracao" class="campeao-painel campeao-ancora">
-                    <span class="campeao-selo">CONFIGURAÇÃO RECOMENDADA</span>
-                    <h2>✥ RUNAS E FEITIÇOS</h2>
-                    {resumo_configuracao}
+                    <span class="campeao-selo">FEITIÇOS DE INVOCAÇÃO</span>
+                    <h2>🔥 FEITIÇOS RECOMENDADOS</h2>
+                    {resumo_feiticos}
+                </section>
+
+                <section class="campeao-painel campeao-ancora">
+                    <span class="campeao-selo">CONFIGURAÇÃO DE RUNAS</span>
+                    <h2>✥ RUNAS PRINCIPAIS</h2>
+                    {resumo_runas}
                 </section>
 
                 <section class="campeao-painel campeao-fontes-painel">
