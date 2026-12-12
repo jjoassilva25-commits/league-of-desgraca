@@ -2229,8 +2229,8 @@ def renderizar_builds_externas(campeao):
             renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
             '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
-            ' · Dados da fonte: ' + str(escape(data_fonte)) +
-            ' · Guia editorial; não representa taxa de vitória individual desta build. Feitiços comuns consultados separadamente no SeeMeta (Diamante+, servidor chinês, 8/12/2026).</p>'
+            ' · Dados cadastrados em: ' + str(escape(data_fonte)) +
+            ' · Guia editorial; não representa taxa de vitória individual desta build.</p>'
             '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
             '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
             '<a class="campeao-build-fonte" href="https://wildriftcore.com/en/champions/' + str(escape(slug_campeao(campeao))) + '/builds/" target="_blank" rel="noopener noreferrer">VER GUIA ATUALIZADO DO CAMPEÃO ↗</a>'
