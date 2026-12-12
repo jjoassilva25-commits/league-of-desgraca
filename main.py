@@ -3569,7 +3569,10 @@ def builds():
 
 @app.route("/desenvolvedor/builds", methods=["GET", "POST"])
 def desenvolvedor_builds():
-    if not desenvolvedor_logado():
+    # Curadoria de builds é exclusiva da conta MASTER.
+    if not master_logado():
+        if desenvolvedor_logado():
+            return pagina("Acesso restrito", '<div class="card"><h2>Área exclusiva MASTER</h2><p>Somente a conta MASTER pode cadastrar builds oficiais do League Of Desgraça.</p><a href="/desenvolvedor">Voltar ao painel</a></div>'), 403
         return redirect("/desenvolvedor/login")
 
     mensagem = ""
@@ -3582,79 +3585,52 @@ def desenvolvedor_builds():
         feiticos = request.form.get("feiticos", "").strip()[:120]
         ordem = request.form.get("ordem_habilidades", "").strip()[:120]
         observacao = request.form.get("observacao", "").strip()[:500]
-        fonte_nome = request.form.get("fonte_nome", "").strip()[:80]
-        fonte_url = request.form.get("fonte_url", "").strip()[:300]
         patch = request.form.get("patch", "").strip()[:30]
-        amostra_inicio = request.form.get("amostra_inicio", "").strip()
-        amostra_fim = request.form.get("amostra_fim", "").strip()
-        try:
-            partidas = int(request.form.get("partidas", "0"))
-            vitorias_amostra = int(request.form.get("vitorias_amostra", "0"))
-            presenca = float(request.form.get("presenca", "0") or 0)
-            prioridade = max(0, min(100, int(request.form.get("prioridade", "50"))))
-            inicio_dt = datetime.strptime(amostra_inicio, "%Y-%m-%d").date()
-            fim_dt = datetime.strptime(amostra_fim, "%Y-%m-%d").date()
-            hoje = datetime.now().date()
-            amostra_valida = (
-                inicio_dt <= fim_dt and fim_dt <= hoje and
-                fim_dt >= hoje - timedelta(days=20)
-            )
-            numeros_validos = (
-                30 <= partidas <= 100000000 and
-                0 <= vitorias_amostra <= partidas and
-                0 <= presenca <= 100
-            )
-        except (TypeError, ValueError):
-            amostra_valida = False
-            numeros_validos = False
-            partidas = vitorias_amostra = 0
-            presenca = 0
-            prioridade = 50
-
         rotas_validas = ["Barão", "Selva", "Meio", "Atirador", "Suporte"]
-        dominios_validos = ("wildrifttools.com", "riftnexusbrasil.com.br", "wildriftfire.com", "riftgg.app", "wildriftguides.gg")
-        url_valida = fonte_url.startswith("https://") and any(
-            re.match(r"^https://([a-z0-9-]+\.)*" + re.escape(dominio) + r"(/|$)", fonte_url, re.IGNORECASE)
-            for dominio in dominios_validos
-        )
-        if (not campeao or campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas
-                or not titulo or not itens or not fonte_nome or not url_valida
-                or not amostra_valida or not numeros_validos):
-            mensagem = "Confira os campos. Informe datas reais dentro dos últimos 20 dias, pelo menos 30 partidas, vitórias válidas e uma fonte HTTPS permitida."
+        if (campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas
+                or not titulo or not itens):
+            mensagem = "Confira o campeão, a rota, o título e a sequência de itens."
         else:
+            fonte_url = "https://leagueofdesgraca.com.br/campeao/" + quote(campeao, safe="")
             banco = conectar()
             banco.execute("""
-                INSERT INTO builds_curadas
+                INSERT INTO builds_externas
                 (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
-                 observacao, fonte_nome, fonte_url, patch, prioridade,
-                 amostra_inicio, amostra_fim, partidas, vitorias_amostra, presenca)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (campeao, rota, titulo, itens, runas, feiticos, ordem, observacao,
-                  fonte_nome, fonte_url, patch, prioridade, amostra_inicio, amostra_fim,
-                  partidas, vitorias_amostra, presenca))
+                 observacao, fonte_nome, fonte_url, patch, data_fonte)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'League Of Desgraça', ?, ?, date('now', 'localtime'))
+                ON CONFLICT(campeao, rota, titulo, fonte_url) DO UPDATE SET
+                    itens = excluded.itens,
+                    runas = excluded.runas,
+                    feiticos = excluded.feiticos,
+                    ordem_habilidades = excluded.ordem_habilidades,
+                    observacao = excluded.observacao,
+                    patch = excluded.patch,
+                    data_fonte = excluded.data_fonte,
+                    atualizado_em = datetime('now', 'localtime')
+            """, (campeao, rota, titulo, itens, runas, feiticos, ordem,
+                  observacao, fonte_url, patch))
             banco.commit()
             banco.close()
-            mensagem = "Amostra registrada. A classificação pública será recalculada automaticamente."
+            mensagem = "Build interna salva! Ela será exibida como conteúdo oficial do League Of Desgraça, sem estatísticas inventadas."
 
     banco = conectar()
     registros = banco.execute("""
-        SELECT id, campeao, rota, titulo, fonte_nome, patch, ativo,
-               amostra_inicio, amostra_fim, partidas, vitorias_amostra, presenca
-        FROM builds_curadas ORDER BY campeao COLLATE NOCASE, rota, amostra_fim DESC, id DESC
+        SELECT id, campeao, rota, titulo, patch, data_fonte
+        FROM builds_externas
+        WHERE fonte_nome = 'League Of Desgraça'
+        ORDER BY campeao COLLATE NOCASE, rota, data_fonte DESC, id DESC
     """).fetchall()
     banco.close()
     linhas = "".join(
         '<p><b>' + escape(str(c)) + ' — ' + escape(str(r)) + '</b>: ' +
-        escape(str(t)) + ' (' + escape(str(fonte)) + ', ' + escape(str(patch or 'patch não informado')) +
-        ') · ' + escape(str(v or 0)) + '/' + escape(str(p or 0)) + ' vitórias/partidas · amostra ' +
-        escape(str(di or 'sem data')) + ' a ' + escape(str(df or 'sem data')) +
-        ' — ' + ('ativa' if ativo else 'inativa') + '</p>'
-        for _id, c, r, t, fonte, patch, ativo, di, df, p, v, pres in registros
-    ) or "<p>Nenhuma build cadastrada ainda.</p>"
+        escape(str(t)) + ' · ' + escape(str(patch or 'patch não informado')) +
+        ' · ' + escape(str(data or 'sem data')) + '</p>'
+        for _id, c, r, t, patch, data in registros
+    ) or "<p>Nenhuma build interna cadastrada ainda.</p>"
     conteudo = f"""
     <div class="card">
-        <h2>🛠️ CURADORIA E AMOSTRAS DE BUILDS</h2>
-        <p>Registre uma configuração e os dados reais da amostra por build. A classificação usa os últimos 20 dias e exige pelo menos 30 partidas.</p>
+        <h2>👑 BUILDS OFICIAIS — MASTER</h2>
+        <p>Somente a conta MASTER pode cadastrar e atualizar configurações. O conteúdo é armazenado no banco do próprio League Of Desgraça.</p>
         <p>{escape(mensagem)}</p>
         <form method="POST" action="/desenvolvedor/builds">
             <input name="campeao" required placeholder="Campeão (nome oficial)">
@@ -3662,35 +3638,22 @@ def desenvolvedor_builds():
                 <option value="">Selecione a rota</option>
                 <option>Barão</option><option>Selva</option><option>Meio</option><option>Atirador</option><option>Suporte</option>
             </select>
-            <input name="titulo" required placeholder="Nome da configuração">
-            <textarea name="itens" required placeholder="Itens separados por | (ex.: Item 1 | Item 2 | Item 3)"></textarea>
+            <input name="titulo" required placeholder="Nome da build">
+            <textarea name="itens" required placeholder="Itens separados por | (Item 1 | Item 2 | Item 3)"></textarea>
             <input name="runas" placeholder="Runas">
             <input name="feiticos" placeholder="Feitiços">
-            <input name="ordem_habilidades" placeholder="Ordem de habilidades">
-            <textarea name="observacao" placeholder="Observações próprias"></textarea>
-            <input name="fonte_nome" required placeholder="Nome da fonte consultada">
-            <input name="fonte_url" required type="url" placeholder="Link HTTPS da fonte">
-            <input name="patch" placeholder="Patch (ex.: patch atual)">
-            <label>Início da amostra (AAAA-MM-DD)</label>
-            <input name="amostra_inicio" type="date" required>
-            <label>Fim da amostra (AAAA-MM-DD)</label>
-            <input name="amostra_fim" type="date" required>
-            <label>Total de partidas da build</label>
-            <input name="partidas" type="number" min="30" max="100000000" required>
-            <label>Vitórias nessa amostra</label>
-            <input name="vitorias_amostra" type="number" min="0" required>
-            <label>Presença/uso (%, se a fonte informar)</label>
-            <input name="presenca" type="number" min="0" max="100" step="0.1" value="0">
-            <input name="prioridade" type="number" min="0" max="100" value="50" placeholder="Prioridade editorial (não altera o ranking)">
-            <button type="submit">REGISTRAR AMOSTRA REAL</button>
+            <input name="ordem_habilidades" placeholder="Ordem de habilidades (Q > E > W)">
+            <textarea name="observacao" placeholder="Quando usar, pontos fortes e observações"></textarea>
+            <input name="patch" placeholder="Patch de referência">
+            <button type="submit">SALVAR BUILD NO SITE</button>
         </form>
-        <h3>Builds e amostras cadastradas</h3>
+        <h3>Builds internas cadastradas</h3>
         {linhas}
         <a class="botao" href="/desenvolvedor">VOLTAR AO PAINEL</a>
         <a class="botao" href="/builds">VER PÁGINA PÚBLICA</a>
     </div>
     """
-    return pagina("Curadoria de builds", conteudo)
+    return pagina("Builds oficiais — MASTER", conteudo)
 
 
 # O endereço antigo do chat global leva à página inicial, onde o PORO fica disponível.
@@ -3782,6 +3745,22 @@ def desenvolvedor_logado():
     try:
         conta = banco.execute(
             "SELECT 1 FROM desenvolvedores WHERE usuario = ?",
+            (usuario_sessao,)
+        ).fetchone()
+        return bool(conta)
+    finally:
+        banco.close()
+
+
+def master_logado():
+    """Somente a conta MASTER pode cadastrar ou administrar builds do site."""
+    usuario_sessao = session.get("desenvolvedor")
+    if not usuario_sessao:
+        return False
+    banco = conectar()
+    try:
+        conta = banco.execute(
+            "SELECT 1 FROM desenvolvedores WHERE usuario = ? AND nivel = 'MASTER'",
             (usuario_sessao,)
         ).fetchone()
         return bool(conta)
