@@ -2187,7 +2187,8 @@ def renderizar_builds_externas(campeao):
                    observacao, fonte_nome, fonte_url, patch, data_fonte
             FROM builds_externas
             WHERE campeao = ?
-            ORDER BY data_fonte DESC, titulo COLLATE NOCASE
+            ORDER BY CASE WHEN fonte_nome = 'League Of Desgraça' THEN 0 ELSE 1 END,
+                     data_fonte DESC, titulo COLLATE NOCASE
         """, (campeao,)).fetchall()
     finally:
         banco.close()
