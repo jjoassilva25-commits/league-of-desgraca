@@ -41,6 +41,15 @@ class BuildDetailsOriginalIconTests(unittest.TestCase):
         self.assertLess(html.index("Darkin%20Blade"), html.index("Umbral%20Dash"))
         self.assertLess(html.index("Umbral%20Dash"), html.index("Infernal%20Chains"))
 
+    def test_official_remote_skill_icons_are_not_wrapped_as_wiki_filenames(self):
+        with patch.object(
+            main, "carregar_icones_habilidades_build",
+            return_value={"Q": "https://cdn.example/ahri-q.png"}
+        ):
+            html = main.renderizar_detalhes_build("", "", "Q", "Ahri")
+        self.assertIn('src="https://cdn.example/ahri-q.png"', html)
+        self.assertNotIn("Special:Redirect/file/https", html)
+
     def test_editorial_rune_note_does_not_become_a_huge_icon_tile(self):
         html = main.renderizar_detalhes_build(
             "Runas situacionais: mantenha a página recomendada do campeão e adapte contra a composição adversária.",
