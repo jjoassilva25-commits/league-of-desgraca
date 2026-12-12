@@ -2232,15 +2232,17 @@ def renderizar_builds_externas(campeao):
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
             ' · Dados cadastrados em: ' + str(escape(data_fonte)) +
             ' · Guia editorial; não representa taxa de vitória individual desta build.</p>'
-            '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
-            '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
-            '<a class="campeao-build-fonte" href="https://wildriftcore.com/en/champions/' + str(escape(slug_campeao(campeao))) + '/builds/" target="_blank" rel="noopener noreferrer">VER GUIA ATUALIZADO DO CAMPEÃO ↗</a>'
+            + (('<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+                '">ABRIR PERFIL DO CAMPEÃO ↗</a>') if fonte_nome == "League Of Desgraça" else
+               ('<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+                '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
+                '<a class="campeao-build-fonte" href="https://wildriftcore.com/en/champions/' + str(escape(slug_campeao(campeao))) + '/builds/" target="_blank" rel="noopener noreferrer">VER GUIA ATUALIZADO DO CAMPEÃO ↗</a>'))
             '</article>'
         )
     return (
         '<section class="campeao-detalhe-secao campeao-builds">'
         '<div class="campeao-builds-cabecalho"><div>'
-        '<span class="campeao-builds-selo">GUIAS EXTERNOS VERIFICADOS</span>'
+        '<span class="campeao-builds-selo">' + (registros.every(registro => registro[7] === "League Of Desgraça") ? 'BUILDS DO LEAGUE OF DESGRAÇA' : 'BUILDS E GUIAS CADASTRADOS') + '</span>'
         '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
         '<p>Montagens ilustrativas com itens, runas, feitiços e habilidades.</p>'
         '</div></div>' + cards +
@@ -3423,6 +3425,62 @@ def pontuacao_confiavel_build(vitorias, partidas):
     return (centro - margem) / denominador
 
 
+def renderizar_builds_internas_publicas(campeao=None, rota=None):
+    """Lista builds editoriais próprias, sem misturá-las com ranking estatístico."""
+    banco = conectar()
+    try:
+        consulta = """
+            SELECT campeao, rota, titulo, itens, runas, feiticos,
+                   ordem_habilidades, observacao, patch, data_fonte, atualizado_em, id
+            FROM builds_externas
+            WHERE fonte_nome = 'League Of Desgraça'
+        """
+        parametros = []
+        if campeao:
+            consulta += " AND campeao = ?"
+            parametros.append(campeao)
+        if rota:
+            consulta += " AND rota = ?"
+            parametros.append(rota)
+        consulta += " ORDER BY campeao COLLATE NOCASE, rota, atualizado_em DESC, id DESC"
+        registros = banco.execute(consulta, parametros).fetchall()
+    finally:
+        banco.close()
+    unicas = {}
+    for registro in registros:
+        chave = tuple(str(valor or "").strip().casefold() for valor in registro[:8])
+        if chave not in unicas:
+            unicas[chave] = registro
+    if not unicas:
+        return ""
+    cards = []
+    for registro in unicas.values():
+        nome, funcao, titulo, itens, runas, feiticos, ordem, observacao, patch, data, atualizado, _id = registro
+        lista_itens = [parte.strip() for parte in str(itens or "").split("|") if parte.strip()]
+        itens_html = "".join("<li>" + str(escape(item)) + "</li>" for item in lista_itens)
+        cards.append(
+            '<article class="build-card build-card-interna">'
+            '<div class="build-card-topo"><b>LEAGUE OF DESGRAÇA · ' + str(escape(funcao)) +
+            '</b><span>' + str(escape(patch or "Patch não informado")) + '</span></div>'
+            '<h4>' + str(escape(titulo)) + ' — ' + str(escape(nome)) + '</h4>'
+            '<p><b>Itens na ordem sugerida:</b></p><ol>' + (itens_html or "<li>Não informado</li>") + '</ol>'
+            '<p><b>Runas:</b> ' + str(escape(runas or "Não informadas")) + '</p>'
+            '<p><b>Feitiços:</b> ' + str(escape(feiticos or "Não informados")) + '</p>'
+            '<p><b>Ordem de habilidades:</b> ' + str(escape(ordem or "Não informada")) + '</p>'
+            + ('<p>' + str(escape(observacao)) + '</p>' if observacao else '') +
+            '<p class="build-nota">Conteúdo editorial próprio · Atualizado: ' +
+            str(escape(atualizado or data or "Data não informada")) +
+            ' · Não representa estatística de partidas.</p>'
+            '<a class="build-fonte-link" href="/campeao/' + quote(str(nome), safe="") +
+            '">ABRIR PERFIL DO CAMPEÃO ↗</a></article>'
+        )
+    return (
+        '<section class="build-grupo build-grupo-interno"><h3>BUILDS DO LEAGUE OF DESGRAÇA</h3>'
+        '<p>Configurações cadastradas e mantidas pela conta MASTER. Separadas do ranking estatístico.</p>'
+        + "".join(cards) + '</section>'
+    )
+
+
 @app.route("/builds")
 def builds():
     campeao_solicitado = request.args.get("campeao", "").strip()[:50]
@@ -3533,7 +3591,12 @@ def builds():
             </select>
             <button type="submit">FILTRAR BUILDS</button>
         </form>
-        {cards if cards else '<div class="build-aviso">Ainda não há amostras válidas para formar o ranking. Cada build precisa de pelo menos 30 partidas, vitórias e datas reais dentro dos últimos 20 dias. Não inventamos dados.</div>'}
+        {renderizar_builds_internas_publicas(campeao_solicitado or None, rota or None)}
+        <section class="build-ranking-estatistico">
+            <h3>RANKING ESTATÍSTICO</h3>
+            <p>Somente configurações com amostras reais verificadas entram neste ranking. Builds editoriais próprias aparecem separadas acima.</p>
+            {cards if cards else '<div class="build-aviso">Ainda não há amostras válidas para formar o ranking. Cada build precisa de pelo menos 30 partidas, vitórias e datas reais dentro dos últimos 20 dias. Não inventamos dados.</div>'}
+        </section>
         <section class="build-fontes">
             <h3>FONTES PARA PESQUISA E CONFERÊNCIA</h3>
             <p>As fontes são consultadas e registradas manualmente. Não fazemos raspagem automática nem republicamos conteúdo protegido. Dados de campeão sem detalhamento por build não entram neste ranking.</p>
@@ -3556,6 +3619,11 @@ def builds():
         .build-grupo {{margin:20px 0;padding:16px;background:rgba(35,10,55,.78);border:2px solid #000;border-radius:14px}}
         .build-grupo h3 {{margin-top:0}}
         .build-card {{margin:12px 0;padding:15px;background:#24152f;border:1px solid #000;border-radius:10px}}
+        .build-grupo-interno {{border-color:#7e56d8;background:linear-gradient(145deg,rgba(35,18,58,.95),rgba(12,18,35,.96))}}
+        .build-grupo-interno>p {{color:#d7c8ef}}
+        .build-card-interna {{border-color:#8d68dc;background:linear-gradient(145deg,#26183d,#111a30)}}
+        .build-ranking-estatistico {{margin-top:24px;padding-top:10px;border-top:1px solid #72519a}}
+        .build-ranking-estatistico>h3 {{color:#d7b4ff}}
         .build-card-topo {{display:flex;justify-content:space-between;gap:8px;color:#e7c8ff;font-size:12px}}
         .build-card h4 {{margin:10px 0}}
         .build-card li {{margin:4px 0}}
