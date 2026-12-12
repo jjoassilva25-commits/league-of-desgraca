@@ -31,6 +31,9 @@ jobs:
       - name: Verificar sintaxe
         run: python -m py_compile main.py
 
+      - name: Executar testes unitários
+        run: python -m unittest discover -s tests -v
+
       - name: Testar rotas principais e proteção CSRF
         env:
           SECRET_KEY: ci-only-secret-key
