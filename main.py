@@ -2237,12 +2237,12 @@ def renderizar_builds_externas(campeao):
                ('<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
                 '" target="_blank" rel="noopener noreferrer">CONFERIR GUIA ORIGINAL ↗</a>'
                 '<a class="campeao-build-fonte" href="https://wildriftcore.com/en/champions/' + str(escape(slug_campeao(campeao))) + '/builds/" target="_blank" rel="noopener noreferrer">VER GUIA ATUALIZADO DO CAMPEÃO ↗</a>'))
-            '</article>'
+            + '</article>'
         )
     return (
         '<section class="campeao-detalhe-secao campeao-builds">'
         '<div class="campeao-builds-cabecalho"><div>'
-        '<span class="campeao-builds-selo">' + (registros.every(registro => registro[7] === "League Of Desgraça") ? 'BUILDS DO LEAGUE OF DESGRAÇA' : 'BUILDS E GUIAS CADASTRADOS') + '</span>'
+        '<span class="campeao-builds-selo">' + ('BUILDS DO LEAGUE OF DESGRAÇA' if all(registro[7] == "League Of Desgraça" for registro in registros) else 'BUILDS E GUIAS CADASTRADOS') + '</span>'
         '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
         '<p>Montagens ilustrativas com itens, runas, feitiços e habilidades.</p>'
         '</div></div>' + cards +
