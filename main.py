@@ -2104,21 +2104,8 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
     campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
     habilidades = habilidades_wildrift.get(campeao_chave, {})
     secoes = []
-    fallback_aatrox = {
-        "runa": ["Conquistador", "Coragem do Colosso", "Ventos Revigorantes", "Perseverança", "Impacto Repentino"],
-        "feitico": ["Flash", "Incendiar"],
-    }
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
         partes = tokens(valor) if tipo != "habilidade" else re.findall(r"(?<![A-Za-z])[QWER](?![A-Za-z])", str(valor or "").upper())
-        if tipo in fallback_aatrox and campeao_chave == "aatrox":
-            catalogo = runas_wildrift if tipo == "runa" else feiticos_wildrift
-            reconhecidos = []
-            for parte in partes:
-                chave_parte = unicodedata.normalize("NFKD", parte).encode("ascii", "ignore").decode().casefold().strip()
-                if any(unicodedata.normalize("NFKD", chave).encode("ascii", "ignore").decode().casefold().strip() == chave_parte for chave in catalogo):
-                    reconhecidos.append(parte)
-            if not reconhecidos:
-                partes = fallback_aatrox[tipo]
         # Se a fonte não entregou runas/feitiços válidos, mostrar um aviso
         # compacto em vez de criar um cartão com a frase inteira.
         if not partes:
