@@ -260,40 +260,11 @@ def criar_banco():
             UNIQUE(campeao, rota, titulo, fonte_url)
         )
     """)
-    builds_aatrox = [
-        ("Aatrox", "Barão", "Padrão — sustain e duelos",
-         "Eclipse|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
-         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
-         "Flash|Incendiar", "Q > E > W",
-         "Montagem editorial para lutas prolongadas e duelos. A fonte indica a situação de uso: enfrentar dois ou mais duelistas.",
-         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
-        ("Aatrox", "Barão", "Contra tanques — penetração e shred",
-         "Céu Dividido|Cutelo Negro|Ruptor Divino|Dança da Morte|Eclipse|Botas Galvanizadas de Aço",
-         "Runas situacionais: mantenha a página recomendada do campeão e adapte contra a composição adversária.",
-         "Flash|Incendiar", "Q > E > W",
-         "Montagem editorial anti-resistência para partidas contra dois ou mais tanques. A fonte não publica uma taxa de vitória específica desta configuração.",
-         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07"),
-        ("Aatrox", "Barão", "Sustain — briga prolongada",
-         "Céu Dividido|Dança da Morte|Cutelo Negro|Sinal de Sterak|Hemodrenário|Botas Galvanizadas de Aço",
-         "Conquistador|Demolir|Osso Revestido|Crescimento Excessivo|Impacto Repentino",
-         "Flash|Incendiar", "Q > E > W",
-         "Variação de sustain indicada pela fonte para lutas prolongadas. Os feitiços comuns são apresentados separadamente como referência estatística.",
-         "WildRiftCore + SeeMeta", "https://wildriftcore.com/en/champions/aatrox/builds/", "7.3h", "2026-12-07")
-    ]
-    for build in builds_aatrox:
-        banco.execute("""
-            INSERT INTO builds_externas
-            (campeao, rota, titulo, itens, runas, feiticos, ordem_habilidades,
-             observacao, fonte_nome, fonte_url, patch, data_fonte)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(campeao, rota, titulo, fonte_url) DO UPDATE SET
-                itens=excluded.itens, runas=excluded.runas,
-                feiticos=excluded.feiticos,
-                ordem_habilidades=excluded.ordem_habilidades,
-                observacao=excluded.observacao, patch=excluded.patch,
-                data_fonte=excluded.data_fonte,
-                atualizado_em=datetime('now', 'localtime')
-        """, build)
+    # Builds editoriais não são pré-preenchidas para um único campeão.
+    # Cada registro externo deve entrar por uma fonte identificável e ser
+    # exibido com sua data; isso evita dar vantagem artificial ao Aatrox
+    # em instalações novas. Registros já existentes no banco são preservados.
+
 
     # VERIFICAR COLUNAS DOS JOGADORES
     colunas = {
@@ -1908,6 +1879,36 @@ def slug_campeao(nome):
     return texto
 
 
+
+def carregar_icones_habilidades_build(campeao):
+    """Obtém os ícones Q/W/E/R da ficha pública de cada campeão."""
+    try:
+        base = "https://timlindeijer.github.io/wildrift-stats/data/"
+        catalogo = buscar_json_wr(base + "champions.json", "catalogo_campeoes")
+        alvo = normalizar_nome_campeao(campeao)
+        registro = next(
+            (item for item in catalogo.get("champions", [])
+             if normalizar_nome_campeao(item.get("name", "")) == alvo),
+            None
+        )
+        if not registro or not registro.get("heroId"):
+            return {}
+        dados = buscar_json_wr(
+            base + "abilities/" + str(registro["heroId"]) + ".json",
+            "habilidades_" + str(registro["heroId"])
+        )
+        slots = {"1": "Q", "2": "W", "3": "E", "ultimate": "R"}
+        resultado = {}
+        for habilidade in dados.get("abilities", []):
+            tecla = slots.get(str(habilidade.get("slot", "")).lower())
+            icone = habilidade.get("icon")
+            if tecla and isinstance(icone, str) and icone.startswith("https://"):
+                resultado[tecla] = icone
+        return resultado
+    except Exception:
+        # A indisponibilidade da fonte não deve derrubar a página do campeão.
+        return {}
+
 def carregar_estatisticas_campeoes():
     """Lê o snapshot público diário do servidor chinês; mantém cache por 30 min."""
     agora = time.time()
@@ -2102,7 +2103,9 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao="", incluir=None):
         }
     }
     campeao_chave = unicodedata.normalize("NFKD", str(campeao or "")).encode("ascii", "ignore").decode().casefold().replace(" ", "")
-    habilidades = habilidades_wildrift.get(campeao_chave, {})
+    habilidades = carregar_icones_habilidades_build(campeao) if campeao else {}
+    if not habilidades:
+        habilidades = habilidades_wildrift.get(campeao_chave, {})
     secoes = []
     tipos_incluir = set(incluir) if incluir is not None else {"runa", "feitico", "habilidade"}
     for tipo, titulo, valor in (("runa", "RUNAS", runas), ("feitico", "FEITIÇOS", feiticos), ("habilidade", "HABILIDADES", ordem)):
@@ -2413,6 +2416,9 @@ def perfil_campeao(nome):
     data_stats = "Não disponível"
     erro_stats = False
     bloco_skills = ""
+    titulo_campeao = ""
+    papeis_campeao = []
+    classificacoes_campeao = {}
 
     try:
         base_wr = "https://timlindeijer.github.io/wildrift-stats/data/"
@@ -2421,6 +2427,9 @@ def perfil_campeao(nome):
                            if normalizar_nome_campeao(c.get("name", "")) == alvo
                            or normalizar_nome_campeao(c.get("slug", "")) == normalizar_nome_campeao(slug)), None)
         if campeao_wr:
+            titulo_campeao = str(campeao_wr.get("title") or "")
+            papeis_campeao = campeao_wr.get("roles") or campeao_wr.get("lanes") or []
+            classificacoes_campeao = campeao_wr.get("ratings") or {}
             habilidades_wr, historico_wr = carregar_ficha_wr(campeao_wr["heroId"])
 
             nomes_slots = {
@@ -2529,6 +2538,45 @@ def perfil_campeao(nome):
         </section>
         """
 
+    mapa_papeis = {
+        "baron": "Barão", "top": "Barão", "jungle": "Selva",
+        "mid": "Meio", "duo": "Atirador", "adc": "Atirador",
+        "dragon": "Atirador", "support": "Suporte"
+    }
+    papeis_visuais = []
+    if isinstance(papeis_campeao, (list, tuple)):
+        for papel in papeis_campeao:
+            rotulo = mapa_papeis.get(str(papel).lower(), str(papel).title())
+            if rotulo and rotulo not in papeis_visuais:
+                papeis_visuais.append(rotulo)
+    nomes_classificacoes = {
+        "difficulty": "Dificuldade", "damage": "Dano",
+        "toughness": "Resistência", "utility": "Utilidade"
+    }
+    cards_classificacoes = []
+    if isinstance(classificacoes_campeao, dict):
+        for chave_rating, rotulo in nomes_classificacoes.items():
+            valor = classificacoes_campeao.get(chave_rating)
+            if isinstance(valor, (int, float)) and 1 <= valor <= 3:
+                cards_classificacoes.append(
+                    '<span class="campeao-rating"><b>' + rotulo +
+                    '</b><strong>' + str(int(valor)) + '/3</strong></span>'
+                )
+    papeis_html = "".join(
+        '<span class="campeao-papel">' + str(escape(papel)) + '</span>'
+        for papel in papeis_visuais
+    ) or '<span class="campeao-papel">Papel não informado pela fonte</span>'
+    ratings_html = "".join(cards_classificacoes)
+    bloco_identidade = (
+        '<section class="campeao-painel campeao-identidade-dados">'
+        '<span class="campeao-selo">IDENTIDADE E ESTILO</span>'
+        '<h2>' + (str(escape(titulo_campeao)) if titulo_campeao else 'Sobre o campeão') + '</h2>'
+        '<div class="campeao-papeis">' + papeis_html + '</div>'
+        + ('<div class="campeao-ratings">' + ratings_html + '</div>' if ratings_html else '')
+        + '<p class="campeao-nota">Papéis e classificações exibidos conforme o catálogo público de referência. A escala de classificação vai de 1 a 3.</p>'
+        '</section>'
+    )
+
     bloco_stats_br = """
         <section class="campeao-detalhe-secao campeao-brasil">
             <h2>🇧🇷 ESTATÍSTICAS — SERVIDOR BRASILEIRO</h2>
@@ -2602,7 +2650,7 @@ def perfil_campeao(nome):
                     <p class="campeao-etiqueta">ENCICLOPÉDIA DE CAMPEÕES</p>
                     <h1>{nome_html}</h1>
                     <div class="campeao-tags"><span>⚔️ CAMPEÃO</span><span>◈ WILD RIFT</span></div>
-                    <p>A Espada, a magia e a estratégia. Consulte builds, runas, habilidades e informações para preparar sua próxima partida.</p>
+                    <p>Consulte habilidades ilustradas, funções, builds, runas, feitiços e estatísticas disponíveis para este campeão.</p>
                 </div>
             </div>
         </section>
@@ -2617,6 +2665,7 @@ def perfil_campeao(nome):
 
         <div class="campeao-grade">
             <main class="campeao-coluna-principal">
+                {bloco_identidade}
                 <div id="campeao-builds" class="campeao-ancora">
                     {renderizar_builds_recomendadas(nome)}
                 </div>
@@ -2704,6 +2753,12 @@ def perfil_campeao(nome):
     .campeao-pagina .campeao-estatisticas .campeao-detalhe-secao {{ padding:0; border:0; background:transparent; box-shadow:none; }}
     .campeao-link-acao {{ display:inline-block; margin-top:8px; padding:9px 13px; border:1px solid #9a4dc0; border-radius:9px; color:#fff; background:#301044; text-decoration:none; font-size:12px; font-weight:900; }}
     .campeao-pagina .campeao-skill-card {{ background:#150d20; border-color:#63317b; }}
+    .campeao-papeis,.campeao-ratings {{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }}
+    .campeao-papel,.campeao-rating {{ display:inline-flex; align-items:center; gap:7px; padding:8px 11px; border:1px solid #8242a0; border-radius:10px; background:#21102f; color:#f7eaff; }}
+    .campeao-rating strong {{ color:#f3bdff; font-size:16px; }}
+    .campeao-rating b {{ font-size:12px; }}
+    .campeao-pagina .campeao-skill-icone {{ width:68px; height:68px; object-fit:contain; padding:5px; border:1px solid #754092; border-radius:13px; background:#21102f; }}
+    .campeao-pagina .campeao-build-detalhe-imagem {{ object-fit:contain; padding:3px; border:1px solid #754092; border-radius:10px; background:#21102f; }}
     .campeao-pagina .campeao-fontes,.campeao-pagina .campeao-nota {{ color:#cbb9d8; line-height:1.5; }}
     @media(max-width:900px) {{
         .campeao-grade {{ grid-template-columns:minmax(0,1fr); }}
