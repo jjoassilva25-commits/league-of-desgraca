@@ -2552,106 +2552,177 @@ def perfil_campeao(nome):
         </section>
     """
 
+    # A mesma estrutura visual é reutilizada automaticamente por todos os perfis.
+    # O banner usa a arte individual do campeão; builds e estatísticas continuam vindo das fontes cadastradas.
+    splash = "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/" + quote(chave, safe="") + "_0.jpg"
+
+    resumo_configuracao = ""
+    try:
+        banco_resumo = conectar()
+        try:
+            linha_resumo = banco_resumo.execute("""
+                SELECT runas, feiticos, ordem_habilidades
+                FROM builds_curadas
+                WHERE ativo = 1 AND campeao = ?
+                  AND amostra_inicio <> ''
+                  AND amostra_fim >= date('now', '-20 days', 'localtime')
+                  AND amostra_fim <= date('now', 'localtime')
+                  AND partidas >= 30
+                ORDER BY amostra_fim DESC, partidas DESC
+                LIMIT 1
+            """, (nome,)).fetchone()
+            if not linha_resumo:
+                linha_resumo = banco_resumo.execute("""
+                    SELECT runas, feiticos, ordem_habilidades
+                    FROM builds_externas
+                    WHERE campeao = ?
+                    ORDER BY data_fonte DESC
+                    LIMIT 1
+                """, (nome,)).fetchone()
+        finally:
+            banco_resumo.close()
+        if linha_resumo:
+            resumo_configuracao = renderizar_detalhes_build(
+                linha_resumo[0], linha_resumo[1], linha_resumo[2], nome
+            )
+    except Exception:
+        resumo_configuracao = ""
+
+    if not resumo_configuracao:
+        resumo_configuracao = (
+            '<p class="campeao-nota">Runas e feitiços ainda não possuem uma configuração '
+            'validada cadastrada para este campeão. Consulte os detalhes das builds quando '
+            'uma fonte verificável estiver disponível.</p>'
+        )
+
     conteudo = f"""
-    <div class="campeao-detalhe">
-        <a class="campeao-voltar" href="/campeoes">‹ VOLTAR À GALERIA</a>
-        <section class="campeao-detalhe-hero">
-            <img src="{imagem}" alt="{nome_html}" onerror="this.style.display='none'">
-            <div>
-                <p class="campeao-etiqueta">ENCICLOPÉDIA DE CAMPEÕES</p>
-                <h1>{nome_html}</h1>
-                <p>Builds, desempenho competitivo e informações para preparar sua próxima partida.</p>
+    <div class="campeao-pagina">
+        <a class="campeao-voltar-novo" href="/campeoes">‹ VOLTAR À GALERIA</a>
+
+        <section class="campeao-banner" style="--champion-art: url('{escape(splash)}')">
+            <div class="campeao-banner-conteudo">
+                <img class="campeao-retrato" src="{escape(imagem)}" alt="{nome_html}" loading="eager" onerror="this.style.display='none'">
+                <div class="campeao-identidade">
+                    <p class="campeao-etiqueta">ENCICLOPÉDIA DE CAMPEÕES</p>
+                    <h1>{nome_html}</h1>
+                    <div class="campeao-tags"><span>⚔️ CAMPEÃO</span><span>◈ WILD RIFT</span></div>
+                    <p>A Espada, a magia e a estratégia. Consulte builds, runas, habilidades e informações para preparar sua próxima partida.</p>
+                </div>
             </div>
         </section>
 
-        {renderizar_builds_recomendadas(nome)}
+        <nav class="campeao-abas" aria-label="Seções do campeão">
+            <a class="ativa" href="#campeao-builds">⚔ Builds</a>
+            <a href="#campeao-configuracao">✥ Runas</a>
+            <a href="#campeao-habilidades">♨ Habilidades</a>
+            <a href="#campeao-itens">▱ Itens</a>
+            <a href="#campeao-dicas">♧ Dicas</a>
+        </nav>
 
-        {bloco_skills}
+        <div class="campeao-grade">
+            <main class="campeao-coluna-principal">
+                <div id="campeao-builds" class="campeao-ancora">
+                    {renderizar_builds_recomendadas(nome)}
+                </div>
 
-        {bloco_stats}
+                <section id="campeao-itens" class="campeao-painel campeao-ancora">
+                    <span class="campeao-selo">GUIA DE EQUIPAMENTOS</span>
+                    <h2>▱ ITENS DAS BUILDS</h2>
+                    <p>Os itens aparecem na sequência de compra em cada montagem recomendada. Compare as opções e adapte a escolha à composição adversária.</p>
+                    <a class="campeao-link-acao" href="#campeao-builds">VER ITENS NAS BUILDS ↑</a>
+                </section>
 
-        {bloco_stats_br}
+                <section id="campeao-habilidades" class="campeao-ancora">
+                    {bloco_skills or '<section class="campeao-painel"><h2>HABILIDADES</h2><p>As informações de habilidades ainda não estão disponíveis para este campeão.</p></section>'}
+                </section>
 
-        <section class="campeao-detalhe-secao">
-            <h2>🧭 COMO INTERPRETAR</h2>
-            <p><b>Taxa de vitória:</b> percentual de partidas vencidas.</p>
-            <p><b>Taxa de escolha:</b> frequência com que o campeão é selecionado.</p>
-            <p><b>Taxa de banimento:</b> frequência com que o campeão é banido.</p>
-            <p class="campeao-nota">As estatísticas são do servidor chinês, no ranque Diamante+, e podem diferir bastante do meta brasileiro.</p>
-        </section>
-        <p class="campeao-fontes">Fontes de consulta de builds: Wild Rift Tools, Rift Nexus Brasil, WildRiftFire e RiftGG. As páginas originais são abertas para conferência. O League Of Desgraça não é afiliado à Riot Games.</p>
+                <section id="campeao-dicas" class="campeao-painel campeao-ancora">
+                    <span class="campeao-selo">GUIA DE PARTIDA</span>
+                    <h2>♧ DICAS E LEITURA DE JOGO</h2>
+                    <p>Use as builds como ponto de partida. Ajuste itens defensivos, penetração, resistência e feitiços conforme os adversários e o andamento da partida.</p>
+                    <p class="campeao-nota">Não exibimos recomendações ou estatísticas sem uma fonte identificável. As configurações podem mudar conforme o patch.</p>
+                </section>
+            </main>
+
+            <aside class="campeao-coluna-lateral">
+                <section class="campeao-painel campeao-estatisticas">
+                    <span class="campeao-selo">DESEMPENHO DISPONÍVEL</span>
+                    <h2>📊 ESTATÍSTICAS</h2>
+                    {bloco_stats}
+                    {bloco_stats_br}
+                </section>
+
+                <section id="campeao-configuracao" class="campeao-painel campeao-ancora">
+                    <span class="campeao-selo">CONFIGURAÇÃO RECOMENDADA</span>
+                    <h2>✥ RUNAS E FEITIÇOS</h2>
+                    {resumo_configuracao}
+                </section>
+
+                <section class="campeao-painel campeao-fontes-painel">
+                    <span class="campeao-selo">TRANSPARÊNCIA</span>
+                    <h2>FONTES E ATUALIZAÇÃO</h2>
+                    <p>As builds exibem a origem dos dados e a data da amostra quando disponíveis. Guias editoriais externos são identificados separadamente de estatísticas de partidas.</p>
+                    <p class="campeao-nota">O League Of Desgraça não é afiliado à Riot Games.</p>
+                </section>
+            </aside>
+        </div>
     </div>
+
     <style>
-    .campeao-skill-card {{ display:flex; align-items:flex-start; gap:14px; padding:14px; margin:10px 0; background:rgba(18,12,28,.8); border:1px solid #5b3a70; border-radius:12px; }}
-    .campeao-skill-icone {{ width:64px; height:64px; object-fit:cover; border-radius:10px; flex-shrink:0; }}
-    .campeao-skill-card h3 {{ margin:3px 0 7px; color:#e6c5ff; }}
-    .campeao-skill-card p {{ margin:0 0 8px; line-height:1.5; }}
-    .campeao-skill-card small {{ color:#c99bed; font-weight:bold; }}
-    .campeao-skill-video {{ color:#f1d4ff; font-size:12px; font-weight:bold; }}
-    .campeao-detalhe {{ max-width:950px; margin:auto; color:#fff; }}
-    .campeao-voltar {{ display:inline-block; margin:8px 0 16px; color:#fff; font-weight:bold; text-decoration:none; }}
-    .campeao-detalhe-hero {{ display:flex; align-items:center; gap:22px; padding:20px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }}
-    .campeao-detalhe-hero img {{ width:145px; height:145px; object-fit:cover; border-radius:12px; border:2px solid #000; }}
-    .campeao-detalhe-hero h1 {{ margin:5px 0; font-size:30px; }}
-    .campeao-etiqueta,.campeao-nota,.campeao-fontes {{ color:#d9c4eb; font-size:12px; }}
-    .campeao-detalhe-secao {{ margin:18px 0; padding:18px; background:rgba(35,10,55,.82); border:2px solid #000; border-radius:14px; }}
-    .campeao-brasil {{ border-color:#245b36; }}
-    .campeao-detalhe-secao h2 {{ margin-top:0; }}
-    .campeao-builds {{ overflow:hidden; }}
-    .campeao-builds-cabecalho {{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }}
-    .campeao-builds-cabecalho h2 {{ margin:5px 0; }}
-    .campeao-builds-selo {{ color:#e6a6ff; font-size:11px; font-weight:900; letter-spacing:1.4px; }}
-    .campeao-build-card {{ margin:14px 0; padding:15px; border:1px solid #8750a8; border-radius:13px; background:linear-gradient(145deg,rgba(48,20,68,.96),rgba(15,10,25,.98)); box-shadow:0 8px 22px #0005; }}
-    .campeao-build-card-topo {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#e7baff; font-size:11px; font-weight:900; letter-spacing:.5px; }}
-    .campeao-build-card h3 {{ margin:9px 0 3px; color:#fff; font-size:20px; }}
-    .campeao-build-legenda {{ margin:0 0 13px; color:#cbb8dc; font-size:12px; }}
-    .campeao-build-itens {{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }}
-    .campeao-build-item {{ min-width:0; position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px 4px; border:1px solid #69417e; border-radius:9px; background:#100b18; text-align:center; }}
-    .campeao-build-item-numero {{ position:absolute; top:4px; left:5px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:#a82de0; color:#fff; font-size:10px; font-weight:900; }}
-    .campeao-build-item-imagem {{ width:54px; height:54px; display:grid; place-items:center; overflow:hidden; border:1px solid #9e69c1; border-radius:9px; background:#21152d; }}
-    .campeao-build-item-imagem img {{ width:100%; height:100%; object-fit:contain; }}
-    .campeao-build-item-fallback {{ width:100%; height:100%; place-items:center; font-size:25px; }}
-    .campeao-build-item b {{ color:#f4e9ff; font-size:10px; line-height:1.25; overflow-wrap:anywhere; }}
-    .campeao-build-detalhes-visuais {{ display:grid; grid-template-columns:1fr; gap:10px; margin-top:12px; }}
-    .campeao-build-detalhe-grupo {{ min-width:0; padding:10px; border:1px solid #523765; border-radius:10px; background:linear-gradient(145deg,#1c1029,#100b18); }}
-    .campeao-build-detalhe-grupo>small {{ display:block; margin-bottom:8px; color:#d69cff; font-size:10px; font-weight:900; letter-spacing:1px; }}
-    .campeao-build-detalhe-lista {{ display:flex; flex-wrap:wrap; gap:8px; }}
-    .campeao-build-detalhe-item {{ box-sizing:border-box; flex:0 0 104px; width:104px; min-width:104px; max-width:104px; min-height:126px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:7px; padding:9px 7px; border:1px solid #69417e; border-radius:10px; background:#100b18; text-align:center; overflow:hidden; }}
-    .campeao-build-detalhe-imagem {{ display:block; flex:0 0 56px; width:56px; height:56px; object-fit:contain; border-radius:8px; }}
-    .campeao-build-detalhe-fallback {{ box-sizing:border-box; flex:0 0 56px; width:56px; height:56px; display:grid; place-items:center; border:1px solid #8d55a8; border-radius:9px; background:radial-gradient(circle at 35% 25%,#54316b,#171020 75%); color:#f0caff; font-size:30px; font-weight:900; text-align:center; }}
-    .campeao-build-detalhe-item b {{ display:block; width:100%; min-width:0; color:#f4e9ff; font-size:11px; line-height:1.25; overflow-wrap:anywhere; word-break:normal; }}
-    .campeao-build-detalhe-sem-imagem {{ border:1px dashed #69417e; border-radius:7px; color:#8e789d; }}
-    .campeao-build-detalhe-indisponivel {{ display:inline-block; padding:7px 10px; border:1px dashed #69417e; border-radius:8px; color:#bba8ca; font-size:11px; }}
-    .campeao-build-detalhe-icone {{ width:42px; height:42px; display:grid; place-items:center; border:1px solid #9e69c1; border-radius:9px; background:radial-gradient(circle at 35% 25%,#49305e,#171020 72%); font-size:23px; }}
-    .campeao-build-detalhe-habilidade {{ color:#fff; font-size:20px; font-weight:1000; font-family:Arial,sans-serif; text-shadow:0 0 10px #d52cff; }}
-    .campeao-build-detalhe-item b {{ color:#f4e9ff; font-size:10px; line-height:1.2; overflow-wrap:anywhere; }}
-    .campeao-build-detalhes {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }}
-    .campeao-build-detalhes div {{ display:flex; flex-direction:column; gap:5px; padding:10px; border:1px solid #523765; border-radius:8px; background:#160e20; min-width:0; }}
-    .campeao-build-detalhes small {{ color:#d69cff; font-size:10px; font-weight:900; }}
-    .campeao-build-detalhes b {{ color:#fff; font-size:12px; overflow-wrap:anywhere; }}
-    .campeao-build-estatisticas {{ display:flex; justify-content:space-around; flex-wrap:wrap; gap:12px; margin-top:12px; padding:11px; border-radius:8px; background:#0b0810; }}
-    .campeao-build-estatisticas span {{ display:flex; flex-direction:column; gap:3px; text-align:center; }}
-    .campeao-build-estatisticas b {{ color:#e5a2ff; font-size:16px; }}
-    .campeao-build-estatisticas small {{ color:#cbb8dc; font-size:10px; }}
-    .campeao-build-observacao {{ color:#f1ddff; font-size:13px; line-height:1.45; }}
-    .campeao-build-fonte {{ display:inline-block; margin-top:8px; padding:9px 12px; border:1px solid #a34bd1; border-radius:8px; color:#fff; background:#08060c; text-decoration:none; font-size:11px; font-weight:900; }}
-    .campeao-build-vazio {{ display:flex; align-items:center; gap:14px; padding:16px; border:1px dashed #9861b5; border-radius:12px; background:#170d22; }}
-    .campeao-build-vazio-icone {{ font-size:36px; }}
-    .campeao-build-vazio h3 {{ margin:0 0 5px; color:#f0d5ff; }}
-    .campeao-build-vazio p {{ margin:0; line-height:1.5; }}
-    @media(max-width:520px) {{
-        .campeao-build-card {{ padding:10px; }}
-        .campeao-build-itens {{ gap:5px; }}
-        .campeao-build-item {{ padding:7px 2px; }}
-        .campeao-build-item-imagem {{ width:42px; height:42px; }}
-        .campeao-build-item b {{ font-size:9px; }}
-        .campeao-build-detalhes {{ grid-template-columns:1fr; }}
-        .campeao-build-estatisticas {{ justify-content:space-between; }}
+    .campeao-pagina {{ width:100%; max-width:1440px; margin:0 auto; color:#f8efff; }}
+    .campeao-voltar-novo {{ display:inline-flex; align-items:center; margin:8px 0 14px; padding:9px 15px; border:1px solid #8738aa; border-radius:24px; color:#fff; text-decoration:none; font-weight:800; background:#180b24; }}
+    .campeao-banner {{ position:relative; isolation:isolate; min-height:270px; display:flex; align-items:center; overflow:hidden; border:1px solid #71338e; border-radius:20px; background:linear-gradient(90deg,#100817 0%,rgba(16,8,23,.94) 34%,rgba(16,8,23,.25) 100%),var(--champion-art) center 28%/cover no-repeat,#160b20; box-shadow:0 12px 35px #0008; }}
+    .campeao-banner:after {{ content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,rgba(9,4,14,.45),transparent 55%),linear-gradient(90deg,transparent 50%,rgba(192,42,255,.12)); }}
+    .campeao-banner-conteudo {{ display:flex; align-items:center; gap:22px; width:min(680px,68%); padding:26px; }}
+    .campeao-retrato {{ flex:0 0 132px; width:132px; height:132px; object-fit:cover; border:2px solid #bd5be8; border-radius:18px; box-shadow:0 0 22px #b12cff55; }}
+    .campeao-identidade h1 {{ margin:4px 0 8px; color:#fff; font-size:clamp(30px,4vw,44px); line-height:1.05; }}
+    .campeao-identidade p:last-child {{ max-width:520px; margin:10px 0 0; color:#eee0f7; line-height:1.5; }}
+    .campeao-etiqueta {{ margin:0; color:#e8a4ff; font-size:12px; font-weight:900; letter-spacing:1.3px; }}
+    .campeao-tags {{ display:flex; flex-wrap:wrap; gap:8px; }}
+    .campeao-tags span {{ padding:6px 10px; border:1px solid #8041a0; border-radius:18px; background:#2a1040d9; color:#f4dfff; font-size:12px; font-weight:800; }}
+    .campeao-abas {{ position:sticky; top:0; z-index:5; display:flex; gap:6px; overflow-x:auto; margin:12px 0 18px; padding:7px; border-bottom:1px solid #793b96; background:rgba(12,7,18,.96); backdrop-filter:blur(12px); }}
+    .campeao-abas a {{ flex:0 0 auto; padding:11px 15px; border-radius:10px 10px 0 0; color:#f4e9ff; text-decoration:none; font-weight:800; white-space:nowrap; }}
+    .campeao-abas a:hover,.campeao-abas a:focus {{ background:#3a1552; color:#f0a8ff; outline:1px solid #a94bd0; }}
+    .campeao-grade {{ display:grid; grid-template-columns:minmax(0,1.7fr) minmax(280px,.95fr); align-items:start; gap:18px; }}
+    .campeao-coluna-principal,.campeao-coluna-lateral {{ min-width:0; }}
+    .campeao-painel {{ margin:0 0 16px; padding:18px; border:1px solid #652b83; border-radius:17px; background:linear-gradient(145deg,rgba(31,12,46,.98),rgba(13,8,20,.98)); box-shadow:0 8px 24px #0006; }}
+    .campeao-painel h2 {{ margin:5px 0 12px; color:#e5a0ff; font-size:clamp(19px,2vw,27px); }}
+    .campeao-selo {{ color:#d994f5; font-size:11px; font-weight:900; letter-spacing:1.5px; }}
+    .campeao-ancora {{ scroll-margin-top:78px; }}
+    .campeao-pagina .campeao-detalhe-secao {{ margin:0 0 16px; padding:18px; border:1px solid #652b83; border-radius:17px; background:linear-gradient(145deg,rgba(31,12,46,.98),rgba(13,8,20,.98)); }}
+    .campeao-pagina .campeao-builds-cabecalho h2 {{ color:#e5a0ff; font-size:clamp(20px,2.3vw,28px); }}
+    .campeao-pagina .campeao-build-card {{ border:1px solid #8540a8; border-radius:14px; background:linear-gradient(145deg,#281039,#100a19); }}
+    .campeao-pagina .campeao-build-card-topo span:last-child {{ padding:5px 9px; border-radius:12px; background:#501276; }}
+    .campeao-pagina .campeao-build-item-imagem {{ width:58px; height:58px; }}
+    .campeao-pagina .campeao-stat-linha {{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; border:1px solid #56306b; background:#160d20; }}
+    .campeao-pagina .campeao-stat-linha>b {{ grid-column:1/-1; color:#e8b4ff; }}
+    .campeao-pagina .campeao-stat-linha span {{ min-width:0; color:#cdb9da; }}
+    .campeao-pagina .campeao-stat-linha strong {{ color:#fff; font-size:16px; }}
+    .campeao-pagina .campeao-brasil {{ border-color:#652b83; }}
+    .campeao-pagina .campeao-estatisticas .campeao-detalhe-secao {{ padding:0; border:0; background:transparent; box-shadow:none; }}
+    .campeao-link-acao {{ display:inline-block; margin-top:8px; padding:9px 13px; border:1px solid #9a4dc0; border-radius:9px; color:#fff; background:#301044; text-decoration:none; font-size:12px; font-weight:900; }}
+    .campeao-pagina .campeao-skill-card {{ background:#150d20; border-color:#63317b; }}
+    .campeao-pagina .campeao-fontes,.campeao-pagina .campeao-nota {{ color:#cbb9d8; line-height:1.5; }}
+    @media(max-width:900px) {{
+        .campeao-grade {{ grid-template-columns:minmax(0,1fr); }}
+        .campeao-coluna-lateral {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }}
+        .campeao-coluna-lateral .campeao-painel {{ margin:0; }}
+        .campeao-fontes-painel {{ grid-column:1/-1; }}
     }}
-    .campeao-stat-linha {{ display:grid; grid-template-columns:1.1fr repeat(4,1fr); gap:8px; padding:12px 8px; margin:8px 0; background:#1a1023; border:1px solid #080808; border-radius:8px; font-size:13px; }}
-    .campeao-stat-linha span {{ display:flex; flex-direction:column; gap:4px; }}
-    .campeao-stat-linha strong {{ color:#e0bdff; }}
-    @media(max-width:650px) {{ .campeao-detalhe-hero {{ align-items:flex-start; gap:12px; padding:13px; }} .campeao-detalhe-hero img {{ width:92px; height:92px; }} .campeao-detalhe-hero h1 {{ font-size:23px; }} .campeao-stat-linha {{ grid-template-columns:repeat(2,1fr); }} }}
+    @media(max-width:600px) {{
+        .campeao-banner {{ min-height:240px; background-position:58% center; }}
+        .campeao-banner-conteudo {{ width:100%; gap:12px; padding:16px; background:linear-gradient(90deg,rgba(12,6,18,.96),rgba(12,6,18,.72)); }}
+        .campeao-retrato {{ flex-basis:88px; width:88px; height:88px; border-radius:13px; }}
+        .campeao-identidade h1 {{ font-size:27px; }}
+        .campeao-identidade p:last-child {{ font-size:13px; }}
+        .campeao-abas {{ margin-left:-8px; margin-right:-8px; }}
+        .campeao-abas a {{ padding:10px 12px; font-size:13px; }}
+        .campeao-coluna-lateral {{ grid-template-columns:minmax(0,1fr); }}
+        .campeao-fontes-painel {{ grid-column:auto; }}
+        .campeao-painel,.campeao-pagina .campeao-detalhe-secao {{ padding:13px; }}
+        .campeao-pagina .campeao-build-item-imagem {{ width:42px; height:42px; }}
+        .campeao-pagina .campeao-build-item b {{ font-size:9px; }}
+    }}
     </style>
     """
     return pagina(nome + " — Campeão", conteudo)
