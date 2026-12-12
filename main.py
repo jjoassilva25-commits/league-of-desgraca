@@ -2733,6 +2733,7 @@ def perfil_campeao(nome):
         .site-header .header-search {{ order:4; flex:1 0 100%; max-width:none; }}
         .site-header .top-nav {{ order:5; gap:5px; padding:5px 0; }}
         .site-header .top-nav a {{ padding:9px 10px; font-size:12px; }}
+        .campeao-abas {{ position:static; }}
         .campeao-pagina {{ overflow-wrap:anywhere; }}
         .campeao-banner {{ min-height:220px; }}
         .campeao-banner-conteudo {{ width:100%; padding:13px; }}
