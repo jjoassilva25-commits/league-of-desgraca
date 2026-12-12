@@ -2129,13 +2129,13 @@ def renderizar_detalhes_build(runas, feiticos, ordem, campeao=""):
             if tipo == "runa":
                 arquivo = next((imagem for chave, imagem in runas_wildrift.items()
                                 if normalizar_chave(chave) == nome_chave), None)
-                if not arquivo:
-                    continue
+                # Nomes não catalogados continuam visíveis como texto, sem
+                # fabricar URLs de ícones nem desaparecer silenciosamente.
             elif tipo == "feitico":
                 arquivo = next((imagem for chave, imagem in feiticos_wildrift.items()
                                 if normalizar_chave(chave) == nome_chave), None)
-                if not arquivo:
-                    continue
+                # O rótulo do feitiço permanece visível mesmo quando a fonte
+                # usa uma nomenclatura ainda não mapeada para um ícone.
             elif tipo == "habilidade":
                 arquivo = habilidades.get(nome.upper())
             if arquivo:
@@ -2695,6 +2695,51 @@ def perfil_campeao(nome):
         .campeao-coluna-lateral {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }}
         .campeao-coluna-lateral .campeao-painel {{ margin:0; }}
         .campeao-fontes-painel {{ grid-column:1/-1; }}
+    }}
+    @media(max-width:850px) {{
+        .site-header {{ flex-wrap:wrap; gap:8px; padding:7px 12px; }}
+        .site-header .brand {{ order:1; flex:1 1 210px; min-width:0; }}
+        .site-header .brand img {{ width:54px; height:54px; }}
+        .site-header .header-search {{ order:2; flex:1 1 190px; min-width:0; }}
+        .site-header .header-account {{ order:3; width:38px; height:38px; flex:0 0 38px; }}
+        .site-header .menu-toggle {{ display:flex; position:static; order:4; transform:none; width:38px; height:38px; flex:0 0 38px; }}
+        .site-header .top-nav {{ order:5; flex:1 0 100%; flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; white-space:nowrap; scrollbar-width:none; }}
+        .site-header .top-nav::-webkit-scrollbar {{ display:none; }}
+        .site-header .top-nav a {{ flex:0 0 auto; white-space:nowrap; }}
+    }}
+    @media(max-width:560px) {{
+        .site-header {{ padding:7px 10px; gap:7px; }}
+        .site-header .brand {{ order:1; flex:1 1 auto; }}
+        .site-header .brand img {{ width:46px; height:46px; }}
+        .site-header .brand b {{ font-size:14px; }}
+        .site-header .brand strong {{ font-size:20px; }}
+        .site-header .header-account {{ order:2; }}
+        .site-header .menu-toggle {{ order:3; }}
+        .site-header .header-search {{ order:4; flex:1 0 100%; max-width:none; }}
+        .site-header .top-nav {{ order:5; gap:5px; padding:5px 0; }}
+        .site-header .top-nav a {{ padding:9px 10px; font-size:12px; }}
+        .campeao-pagina {{ overflow-wrap:anywhere; }}
+        .campeao-banner {{ min-height:220px; }}
+        .campeao-banner-conteudo {{ width:100%; padding:13px; }}
+        .campeao-retrato {{ flex:0 0 76px; width:76px; height:76px; }}
+        .campeao-identidade h1 {{ font-size:25px; }}
+        .campeao-identidade p:last-child {{ font-size:12px; line-height:1.35; }}
+        .campeao-pagina .campeao-build-itens {{ grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; }}
+        .campeao-pagina .campeao-build-item {{ padding:5px 2px; gap:4px; }}
+        .campeao-pagina .campeao-build-item-imagem {{ width:clamp(32px,10vw,42px); height:clamp(32px,10vw,42px); }}
+        .campeao-pagina .campeao-build-item-numero {{ width:15px; height:15px; top:2px; left:2px; font-size:9px; }}
+        .campeao-pagina .campeao-build-item b {{ font-size:8px; line-height:1.15; }}
+        .campeao-pagina .campeao-build-detalhe-lista {{ gap:5px; }}
+        .campeao-pagina .campeao-build-detalhe-item {{ flex:0 1 70px; width:70px; max-width:70px; padding:5px 3px; }}
+        .campeao-pagina .campeao-build-detalhe-imagem,.campeao-pagina .campeao-build-detalhe-fallback {{ width:36px; height:36px; }}
+        .campeao-pagina .campeao-build-detalhe-item b {{ font-size:9px; }}
+        .campeao-pagina .campeao-build-estatisticas {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }}
+        .campeao-pagina .campeao-build-estatisticas span {{ min-width:0; overflow-wrap:anywhere; }}
+    }}
+    @media(max-width:380px) {{
+        .campeao-pagina .campeao-build-itens {{ grid-template-columns:repeat(3,minmax(0,1fr)); }}
+        .campeao-pagina .campeao-build-item-imagem {{ width:42px; height:42px; }}
+        .campeao-pagina .campeao-build-item b {{ font-size:9px; }}
     }}
     @media(max-width:600px) {{
         .campeao-banner {{ min-height:240px; background-position:58% center; }}
