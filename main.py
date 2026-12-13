@@ -2358,6 +2358,72 @@ def renderizar_builds_externas(campeao):
     )
 
 
+def renderizar_jogadores_referencia_americas(campeao):
+    """Mostra jogadores vistos na ladder Américas, sem rotulá-los como BR ou inventar builds."""
+    jogadores = [
+        {
+            "nick": "Execution#01",
+            "posicao": 1,
+            "marcas": 443,
+            "taxa": "71%",
+            "partidas": 798,
+            "campeoes": ["Yasuo", "Lee Sin", "Nidalee"],
+            "fonte": "https://wrstats.app/en/players?region=americas",
+        },
+        {
+            "nick": "corrupttwr TTV#222",
+            "posicao": 2,
+            "marcas": 416,
+            "taxa": "72%",
+            "partidas": 590,
+            "campeoes": ["Nilah", "Riven", "Yone"],
+            "fonte": "https://wrstats.app/en/players?region=americas",
+        },
+        {
+            "nick": "TTK BokWR#Clara",
+            "posicao": 4,
+            "marcas": 312,
+            "taxa": "65%",
+            "partidas": 599,
+            "campeoes": ["Lee Sin", "Kindred", "Nidalee"],
+            "fonte": "https://wrstats.app/en/players/americas/TTK%20BokWR-Clara",
+        },
+    ]
+    alvo = str(campeao or "").strip().casefold()
+    encontrados = [j for j in jogadores if any(nome.casefold() == alvo for nome in j["campeoes"])]
+    if not encontrados:
+        return (
+            '<div class="campeao-build-card campeao-build-card-externo">'
+            '<div class="campeao-build-card-topo"><span>🌎 LADDER AMÉRICAS</span><span>SEM CORRESPONDÊNCIA</span></div>'
+            '<p>Os jogadores pesquisados não têm ' + str(escape(campeao)) +
+            ' entre os três campeões mais jogados exibidos pela fonte.</p></div>'
+        )
+    cards = ""
+    for jogador in encontrados:
+        cards += (
+            '<article class="campeao-build-card campeao-build-card-externo">'
+            '<div class="campeao-build-card-topo"><span>🌎 AMÉRICAS · POSIÇÃO #' +
+            str(jogador["posicao"]) + '</span><span>' + str(jogador["marcas"]) + ' marcas</span></div>'
+            '<h3>' + str(escape(jogador["nick"])) + '</h3>'
+            '<p class="campeao-build-legenda">Ladder regional · ' +
+            str(escape(", ".join(jogador["campeoes"]))) + '</p>'
+            '<div class="campeao-build-estatisticas"><span><b>' + jogador["taxa"] +
+            '</b><small>taxa geral publicada</small></span><span><b>' +
+            str(jogador["partidas"]) + '</b><small>partidas na ladder</small></span></div>'
+            '<p class="campeao-build-observacao">A fonte lista este campeão entre os mais jogados do perfil. Ela não fornece nesta classificação a build específica deste campeão nem comprova que o jogador seja do servidor brasileiro.</p>'
+            '<a class="campeao-build-fonte" href="' + str(escape(jogador["fonte"])) +
+            '" target="_blank" rel="noopener noreferrer">CONSULTAR PERFIL / LADDER ↗</a>'
+            '</article>'
+        )
+    return (
+        '<div class="campeao-builds-cabecalho"><div>'
+        '<span class="campeao-builds-selo">REFERÊNCIAS PÚBLICAS · REGIÃO AMÉRICAS</span>'
+        '<h2>JOGADORES ENCONTRADOS NA PESQUISA</h2>'
+        '<p>Perfis em que este campeão aparece entre os três mais jogados. Isto não é um ranking BR nem uma build individual.</p>'
+        '</div></div>' + cards
+    )
+
+
 def renderizar_builds_recomendadas(campeao):
     """Exibe até três jogadores BR distintos, com amostra verificável dos últimos 20 dias."""
     hoje = datetime.now().date()
@@ -2406,16 +2472,17 @@ def renderizar_builds_recomendadas(campeao):
         return (
             '<section class="campeao-detalhe-secao campeao-builds">'
             '<div class="campeao-builds-cabecalho"><div>'
-            '<span class="campeao-builds-selo">RANKING BR · JANELA DE 20 DIAS</span>'
-            '<h2>⚔️ BUILDS DOS 3 MELHORES JOGADORES</h2>'
-            '<p>As três configurações serão classificadas pelo desempenho de jogadores distintos com este campeão no servidor brasileiro.</p>'
+            '<span class="campeao-builds-selo">DADOS REGIONAIS · FONTES IDENTIFICADAS</span>'
+            '<h2>⚔️ JOGADORES E BUILDS</h2>'
+            '<p>Referências públicas disponíveis para este campeão. Os perfis abaixo são da região Américas; não os apresentamos como brasileiros.</p>'
             '</div></div>'
             '<article class="campeao-build-card campeao-build-card-externo">'
-            '<div class="campeao-build-card-topo"><span>🇧🇷 DADOS BRASILEIROS</span><span>AGUARDANDO AMOSTRA</span></div>'
-            '<h3>Ainda não há três jogadores com dados verificáveis para ' + str(escape(campeao)) + '</h3>'
-            '<p class="campeao-build-observacao">Não encontramos registros brasileiros verificáveis, com identificação do jogador, partidas, build e fonte, dentro dos últimos 20 dias. Não substituímos esses dados por estatísticas de outra região nem inventamos jogadores.</p>'
-            '</article>'
-            '<p class="campeao-nota">O ranking só será preenchido com registros BR identificados e acompanhados de fonte e período da amostra.</p>'
+            '<div class="campeao-build-card-topo"><span>🇧🇷 SERVIDOR BR</span><span>BUILD NÃO CONFIRMADA</span></div>'
+            '<h3>Sem três builds BR verificadas nos últimos 20 dias</h3>'
+            '<p class="campeao-build-observacao">A classificação regional consultada identifica jogadores e campeões mais jogados, mas não comprova por si só as builds individuais no servidor BR. Não vamos inventar itens, runas ou estatísticas específicas.</p>'
+            '</article>' +
+            renderizar_jogadores_referencia_americas(campeao) +
+            '<p class="campeao-nota">Fonte regional: WRstats, ladder Américas. Dados de perfil e taxa geral não equivalem a desempenho com este campeão nos últimos 20 dias.</p>'
             '</section>'
         )
 
