@@ -12,7 +12,7 @@ class BRPlayerBuildsTests(unittest.TestCase):
             response = client.get("/campeao/Aatrox")
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
-        self.assertIn("BUILDS DOS 3 MELHORES JOGADORES", html)
+        self.assertIn("JOGADORES E BUILDS", html)
         self.assertIn("ESTATÍSTICAS — SERVIDOR BRASILEIRO", html)
         self.assertNotIn("ABRIR BUILDS ATUALIZADAS DE AATROX", html)
 
@@ -60,8 +60,8 @@ class BRPlayerBuildsTests(unittest.TestCase):
             with patch.object(main, "conectar", return_value=banco):
                 html = main.renderizar_builds_recomendadas("Aatrox")
             self.assertIn("BUILDS DOS 3 MELHORES JOGADORES", html)
-            self.assertIn("DADOS BRASILEIROS", html)
-            self.assertIn("Ainda não há três jogadores", html)
+            self.assertIn("SERVIDOR BR", html)
+            self.assertIn("Sem três builds BR verificadas", html)
             self.assertNotIn("wildriftcore.com", html)
             self.assertNotIn("GUIA DO CAMPEÃO", html)
         finally:
