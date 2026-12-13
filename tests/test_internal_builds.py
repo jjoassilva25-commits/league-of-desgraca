@@ -59,7 +59,7 @@ class MasterBuildAccessTests(unittest.TestCase):
              patch.object(main, "desenvolvedor_logado", return_value=False):
             response = client.get("/desenvolvedor/builds")
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/desenvolvedor/login", response.location)
+        self.assertIn("/acesso-master", response.location)
 
     def test_regular_developer_is_forbidden_from_master_builds(self):
         client = main.app.test_client()
