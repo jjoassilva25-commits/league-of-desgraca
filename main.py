@@ -17,6 +17,7 @@ from email.message import EmailMessage
 from datetime import datetime, timedelta
 from markupsafe import escape
 from werkzeug.security import generate_password_hash, check_password_hash
+from builds_sync import buscar_builds_campeao
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -2184,7 +2185,9 @@ def renderizar_builds_externas(campeao):
     try:
         registros = banco.execute("""
             SELECT rota, titulo, itens, runas, feiticos, ordem_habilidades,
-                   observacao, fonte_nome, fonte_url, patch, data_fonte
+                   observacao, fonte_nome, fonte_url, patch, data_fonte,
+                   CASE WHEN atualizado_em < datetime('now', '-12 hours', 'localtime')
+                        THEN 1 ELSE 0 END AS precisa_atualizar
             FROM builds_externas
             WHERE campeao = ?
             ORDER BY CASE WHEN fonte_nome = 'League Of Desgraça' THEN 0 ELSE 1 END,
@@ -2192,13 +2195,80 @@ def renderizar_builds_externas(campeao):
         """, (campeao,)).fetchall()
     finally:
         banco.close()
+
+    # Atualiza a cópia externa quando ainda não existe ou está vencida.
+    # As builds internas MASTER continuam preservadas e têm prioridade.
+    fontes_externas = [r for r in registros if r[7] == "Wild Rift Core"]
+    fonte_vencida = (
+        not fontes_externas
+        or any(bool(r[11]) for r in fontes_externas)
+    )
+    if fonte_vencida:
+        try:
+            importadas = buscar_builds_campeao(campeao, slug_campeao(campeao))
+            if importadas:
+                banco = conectar()
+                try:
+                    for build in importadas:
+                        banco.execute("""
+                            INSERT INTO builds_externas
+                            (campeao, rota, titulo, itens, runas, feiticos,
+                             ordem_habilidades, observacao, fonte_nome,
+                             fonte_url, patch, data_fonte)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(campeao, rota, titulo, fonte_url) DO UPDATE SET
+                                itens = excluded.itens,
+                                runas = excluded.runas,
+                                feiticos = excluded.feiticos,
+                                ordem_habilidades = excluded.ordem_habilidades,
+                                observacao = excluded.observacao,
+                                patch = excluded.patch,
+                                data_fonte = excluded.data_fonte,
+                                atualizado_em = datetime('now', 'localtime')
+                        """, (
+                            build["campeao"], build["rota"], build["titulo"],
+                            build["itens"], build["runas"], build["feiticos"],
+                            build["ordem_habilidades"], build["observacao"],
+                            build["fonte_nome"], build["fonte_url"],
+                            build["patch"], build["data_fonte"]
+                        ))
+                    banco.commit()
+                finally:
+                    banco.close()
+                banco = conectar()
+                try:
+                    registros = banco.execute("""
+                        SELECT rota, titulo, itens, runas, feiticos, ordem_habilidades,
+                               observacao, fonte_nome, fonte_url, patch, data_fonte,
+                               CASE WHEN atualizado_em < datetime('now', '-12 hours', 'localtime')
+                                    THEN 1 ELSE 0 END AS precisa_atualizar
+                        FROM builds_externas
+                        WHERE campeao = ?
+                        ORDER BY CASE WHEN fonte_nome = 'League Of Desgraça' THEN 0 ELSE 1 END,
+                                 data_fonte DESC, titulo COLLATE NOCASE
+                    """, (campeao,)).fetchall()
+                finally:
+                    banco.close()
+        except Exception:
+            # A indisponibilidade da fonte externa não derruba a página do campeão.
+            pass
     if not registros:
         return ""
 
+    # Até três variantes por rota, para não esconder a rota secundária.
+    selecionados = []
+    contagem_rotas = {}
+    for registro in registros:
+        rota_registro = registro[0]
+        if contagem_rotas.get(rota_registro, 0) >= 3:
+            continue
+        selecionados.append(registro)
+        contagem_rotas[rota_registro] = contagem_rotas.get(rota_registro, 0) + 1
+
     cards = ""
-    for posicao, registro in enumerate(registros[:3], 1):
+    for posicao, registro in enumerate(selecionados, 1):
         (rota, titulo, itens, runas, feiticos, ordem, observacao,
-         fonte_nome, fonte_url, patch, data_fonte) = registro
+         fonte_nome, fonte_url, patch, data_fonte, _precisa_atualizar) = registro
         blocos_itens = ""
         nomes_itens = [x.strip() for x in itens.split("|") if x.strip()]
         for indice, nome_item in enumerate(nomes_itens[:6], 1):
@@ -2227,7 +2297,13 @@ def renderizar_builds_externas(campeao):
             '<h3>' + str(escape(titulo)) + '</h3>'
             '<p class="campeao-build-legenda">Itens na sequência sugerida · 5 itens + botas</p>'
             '<div class="campeao-build-itens">' + blocos_itens + '</div>' +
-            renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
+            renderizar_detalhes_build(
+                runas, feiticos, ordem, campeao,
+                incluir=[tipo for tipo, valor in (
+                    ("runa", runas), ("feitico", feiticos),
+                    ("habilidade", ordem)
+                ) if str(valor or "").strip()]
+            ) +
             '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
             '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
             ' · Dados cadastrados em: ' + str(escape(data_fonte)) +
@@ -2377,6 +2453,7 @@ def renderizar_builds_recomendadas(campeao):
             + '</article>'
         )
 
+    guias_externos = renderizar_builds_externas(campeao)
     return (
         '<section class="campeao-detalhe-secao campeao-builds">'
         '<div class="campeao-builds-cabecalho"><div>'
@@ -2385,7 +2462,7 @@ def renderizar_builds_recomendadas(campeao):
         '<p>Veja os itens na sequência de compra e prepare sua configuração para a partida.</p>'
         '</div></div>' + cards +
         '<p class="campeao-nota">As recomendações usam amostras registradas nos últimos 20 dias, com pelo menos 30 partidas por configuração. A ordem visual segue a sequência cadastrada; confirme situações e efeitos no cliente do jogo.</p>'
-        '</section>'
+        '</section>' + guias_externos
     )
 
 
