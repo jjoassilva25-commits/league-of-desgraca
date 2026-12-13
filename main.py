@@ -2410,7 +2410,7 @@ def renderizar_jogadores_referencia_americas(campeao):
             '<div class="campeao-build-estatisticas"><span><b>' + jogador["taxa"] +
             '</b><small>taxa geral publicada</small></span><span><b>' +
             str(jogador["partidas"]) + '</b><small>partidas na ladder</small></span></div>'
-            '<p class="campeao-build-observacao">A fonte lista este campeão entre os mais jogados do perfil. Ela não fornece nesta classificação a build específica deste campeão nem comprova que o jogador seja do servidor brasileiro.</p>'
+            '<p class="campeao-build-observacao">A fonte lista este campeão entre os mais jogados do perfil. A fonte não comprova que o jogador seja do servidor brasileiro e não fornece nesta classificação a build específica deste campeão.</p>'
             '<a class="campeao-build-fonte" href="' + str(escape(jogador["fonte"])) +
             '" target="_blank" rel="noopener noreferrer">CONSULTAR PERFIL / LADDER ↗</a>'
             '</article>'
