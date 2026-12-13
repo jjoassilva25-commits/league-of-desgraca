@@ -3731,7 +3731,7 @@ def chat_substituido():
     return redirect("/")
 
 
-# PORO — ASSISTENTE INTELIGENTE
+# PORO — ASSISTENTE INTELIGENTE (provedor Groq)
 @app.route("/api/poro", methods=["POST"])
 def api_poro():
     dados = request.get_json(silent=True) or {}
@@ -3740,11 +3740,12 @@ def api_poro():
         return jsonify({"erro": "Escreva uma mensagem para o PORO."}), 400
     if len(mensagem) > 1200:
         return jsonify({"erro": "Sua mensagem passou do limite de 1.200 caracteres."}), 400
-    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
-    if not api_key:
-        return jsonify({"erro": "O PORO já está na página, mas falta configurar OPENAI_API_KEY nas variáveis de ambiente do servidor."}), 503
 
-    mensagens = [{"role":"system","content":(
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return jsonify({"erro": "O PORO está pronto para usar a Groq, mas falta configurar GROQ_API_KEY nas variáveis de ambiente deste ambiente de testes."}), 503
+
+    mensagens = [{"role": "system", "content": (
         "Você é PORO, mascote assistente do League Of Desgraça, comunidade de League of Legends: Wild Rift. "
         "Responda em português brasileiro, de forma simpática, clara e objetiva. Ajude com campeões, funções, "
         "itens, runas, feitiços, builds e estratégias. Não invente estatísticas, patches ou dados atuais; "
@@ -3754,24 +3755,32 @@ def api_poro():
     historico = dados.get("historico", [])
     if isinstance(historico, list):
         for item in historico[-8:]:
-            if isinstance(item, dict) and item.get("role") in ("user","assistant") and isinstance(item.get("content"),str):
+            if isinstance(item, dict) and item.get("role") in ("user", "assistant") and isinstance(item.get("content"), str):
                 texto = item["content"].strip()[:1200]
                 if texto:
-                    mensagens.append({"role":item["role"],"content":texto})
-    mensagens.append({"role":"user","content":mensagem})
-    corpo = json.dumps({"model":os.environ.get("OPENAI_MODEL","gpt-4o-mini"),"messages":mensagens,"temperature":0.7,"max_tokens":500}).encode("utf-8")
-    req = Request("https://api.openai.com/v1/chat/completions",data=corpo,headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"},method="POST")
+                    mensagens.append({"role": item["role"], "content": texto})
+    mensagens.append({"role": "user", "content": mensagem})
+
+    corpo = json.dumps({
+        "model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        "messages": mensagens,
+        "temperature": 0.7,
+        "max_tokens": 500
+    }).encode("utf-8")
+    req = Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=corpo,
+        headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+        method="POST"
+    )
     try:
-        with urlopen(req,timeout=30) as resposta_http:
-            retorno=json.loads(resposta_http.read().decode("utf-8"))
-        resposta_poro=retorno["choices"][0]["message"]["content"].strip()
+        with urlopen(req, timeout=30) as resposta_http:
+            retorno = json.loads(resposta_http.read().decode("utf-8"))
+        resposta_poro = retorno["choices"][0]["message"]["content"].strip()
         if not resposta_poro:
             raise ValueError("Resposta vazia")
-        return jsonify({"resposta":resposta_poro})
+        return jsonify({"resposta": resposta_poro})
     except HTTPError as erro:
-        # A API pode devolver HTTP 429 tanto por excesso de requisições
-        # quanto por falta de créditos/limite de faturamento. Diferenciamos
-        # os casos para o usuário saber como resolver.
         try:
             corpo_erro = erro.read().decode("utf-8", errors="replace")
             detalhe_erro = json.loads(corpo_erro).get("error", {})
@@ -3784,25 +3793,24 @@ def api_poro():
         mensagem_erro = str(detalhe_erro.get("message") or "").lower()
 
         if erro.code == 401:
-            return jsonify({"erro":"A chave da inteligência do PORO foi recusada. Confira a variável OPENAI_API_KEY no Render."}),503
+            return jsonify({"erro": "A chave Groq do PORO foi recusada. Confira GROQ_API_KEY nas variáveis deste ambiente."}), 503
         if erro.code == 403:
-            return jsonify({"erro":"A chave do PORO não tem permissão para usar o modelo configurado. Confira o projeto e o modelo na plataforma da OpenAI."}),503
+            return jsonify({"erro": "A chave Groq não tem permissão para usar o modelo configurado."}), 503
         if erro.code == 429:
-            if codigo_erro in ("insufficient_quota", "billing_hard_limit_reached", "usage_limit_reached") or "quota" in mensagem_erro or "billing" in mensagem_erro:
-                return jsonify({"erro":"A API do PORO está sem créditos disponíveis ou atingiu o limite de gastos. É necessário conferir faturamento e limites da API na plataforma da OpenAI; esperar alguns minutos não resolve esse tipo de bloqueio."}),503
             espera = erro.headers.get("Retry-After", "").strip() if erro.headers else ""
             complemento = (" Aguarde " + espera + " segundos antes de tentar novamente.") if espera.isdigit() else " Aguarde um pouco antes de tentar novamente."
-            return jsonify({"erro":"A API limitou temporariamente a velocidade de mensagens do PORO." + complemento}),429
+            return jsonify({"erro": "A Groq atingiu temporariamente o limite de uso do plano. " + complemento}), 429
+        if erro.code == 400:
+            return jsonify({"erro": "A Groq recusou os parâmetros ou o modelo configurado. Confira GROQ_MODEL."}), 502
         if erro.code >= 500:
-            return jsonify({"erro":"A inteligência do PORO está temporariamente indisponível. Tente novamente em instantes."}),502
-        return jsonify({"erro":"A conexão com a inteligência do PORO falhou (HTTP " + str(erro.code) + "). Confira a configuração da API no servidor."}),502
+            return jsonify({"erro": "A inteligência do PORO está temporariamente indisponível. Tente novamente em instantes."}), 502
+        return jsonify({"erro": "A conexão com a inteligência do PORO falhou (HTTP " + str(erro.code) + ")."}), 502
     except (URLError, TimeoutError):
-        return jsonify({"erro":"Não consegui alcançar a inteligência do PORO agora. Tente novamente."}),502
+        return jsonify({"erro": "Não consegui alcançar a inteligência do PORO agora. Tente novamente."}), 502
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
-        return jsonify({"erro":"Recebi uma resposta inesperada da inteligência do PORO. Tente novamente."}),502
+        return jsonify({"erro": "Recebi uma resposta inesperada da inteligência do PORO. Tente novamente."}), 502
 
 
-# ==========================================================
 # ÁREA EXCLUSIVA DO DESENVOLVEDOR
 # ==========================================================
 
