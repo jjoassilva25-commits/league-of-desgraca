@@ -3762,7 +3762,7 @@ def api_poro():
     mensagens.append({"role": "user", "content": mensagem})
 
     corpo = json.dumps({
-        "model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        "model": os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
         "messages": mensagens,
         "temperature": 0.7,
         "max_tokens": 500
