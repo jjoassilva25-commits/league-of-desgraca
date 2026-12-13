@@ -4061,7 +4061,7 @@ def desenvolvedor_builds():
     if not master_logado():
         if desenvolvedor_logado():
             return pagina("Acesso restrito", '<div class="card"><h2>Área exclusiva MASTER</h2><p>Somente a conta MASTER pode cadastrar builds oficiais do League Of Desgraça.</p><a href="/desenvolvedor">Voltar ao painel</a></div>'), 403
-        return redirect("/desenvolvedor/login")
+        return redirect("/acesso-master")
 
     mensagem = ""
     if request.method == "POST":
@@ -4402,7 +4402,7 @@ def desenvolvedor_login_legado():
 @app.route("/desenvolvedor")
 def painel_desenvolvedor():
     if not desenvolvedor_logado():
-        return redirect("/desenvolvedor/login")
+        return redirect("/acesso-master")
 
     banco = conectar()
     lista = banco.execute("""
@@ -4507,7 +4507,7 @@ def painel_desenvolvedor():
 @app.route("/desenvolvedor/editar/<int:jogador_id>", methods=["POST"])
 def desenvolvedor_editar(jogador_id):
     if not desenvolvedor_logado():
-        return redirect("/desenvolvedor/login")
+        return redirect("/acesso-master")
 
     nick = request.form.get("nick", "").strip()[:40]
     elo = request.form.get("elo", "").strip()[:40]
@@ -4531,7 +4531,7 @@ def desenvolvedor_editar(jogador_id):
 @app.route("/desenvolvedor/excluir/<int:jogador_id>", methods=["POST"])
 def desenvolvedor_excluir(jogador_id):
     if not desenvolvedor_logado():
-        return redirect("/desenvolvedor/login")
+        return redirect("/acesso-master")
 
     banco = conectar()
     banco.execute("DELETE FROM jogadores WHERE id=?", (jogador_id,))
@@ -4543,7 +4543,7 @@ def desenvolvedor_excluir(jogador_id):
 @app.route("/desenvolvedor/limpar-chat", methods=["POST"])
 def desenvolvedor_limpar_chat():
     if not desenvolvedor_logado():
-        return redirect("/desenvolvedor/login")
+        return redirect("/acesso-master")
 
     banco = conectar()
     banco.execute("DELETE FROM mensagens_chat")
@@ -4555,7 +4555,8 @@ def desenvolvedor_limpar_chat():
 @app.route("/desenvolvedor/sair")
 def desenvolvedor_sair():
     session.pop("desenvolvedor", None)
-    return redirect("/desenvolvedor/login")
+    session.pop("master_key_authenticated", None)
+    return redirect("/acesso-master")
 
 
 # SAIR
