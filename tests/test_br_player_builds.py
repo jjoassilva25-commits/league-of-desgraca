@@ -59,7 +59,7 @@ class BRPlayerBuildsTests(unittest.TestCase):
         try:
             with patch.object(main, "conectar", return_value=banco):
                 html = main.renderizar_builds_recomendadas("Aatrox")
-            self.assertIn("BUILDS DOS 3 MELHORES JOGADORES", html)
+            self.assertIn("JOGADORES E BUILDS", html)
             self.assertIn("SERVIDOR BR", html)
             self.assertIn("Sem três builds BR verificadas", html)
             self.assertNotIn("wildriftcore.com", html)
