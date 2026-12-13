@@ -261,6 +261,37 @@ def criar_banco():
             UNIQUE(campeao, rota, titulo, fonte_url)
         )
     """)
+    # BUILDS DE JOGADORES BR: somente registros com jogador, amostra e fonte verificáveis.
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS builds_jogadores_br (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campeao TEXT NOT NULL,
+            rota TEXT NOT NULL,
+            player_key TEXT NOT NULL,
+            player_nick TEXT NOT NULL,
+            player_tag TEXT NOT NULL DEFAULT '',
+            elo TEXT NOT NULL DEFAULT '',
+            titulo TEXT NOT NULL,
+            itens TEXT NOT NULL,
+            runas TEXT DEFAULT '',
+            feiticos TEXT DEFAULT '',
+            ordem_habilidades TEXT DEFAULT '',
+            observacao TEXT DEFAULT '',
+            patch TEXT DEFAULT '',
+            servidor TEXT NOT NULL DEFAULT 'BR',
+            amostra_inicio TEXT NOT NULL,
+            amostra_fim TEXT NOT NULL,
+            partidas INTEGER NOT NULL,
+            vitorias INTEGER NOT NULL,
+            fonte_url TEXT NOT NULL,
+            atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )
+    """)
+    banco.execute("""
+        CREATE INDEX IF NOT EXISTS idx_builds_jogadores_br_busca
+        ON builds_jogadores_br(campeao, servidor, amostra_fim, partidas)
+    """)
+
     # Builds editoriais não são pré-preenchidas para um único campeão.
     # Cada registro externo deve entrar por uma fonte identificável e ser
     # exibido com sua data; isso evita dar vantagem artificial ao Aatrox
@@ -2327,68 +2358,131 @@ def renderizar_builds_externas(campeao):
     )
 
 
+def renderizar_jogadores_referencia_americas(campeao):
+    """Mostra jogadores vistos na ladder Américas, sem rotulá-los como BR ou inventar builds."""
+    jogadores = [
+        {
+            "nick": "Execution#01",
+            "posicao": 1,
+            "marcas": 443,
+            "taxa": "71%",
+            "partidas": 798,
+            "campeoes": ["Yasuo", "Lee Sin", "Nidalee"],
+            "fonte": "https://wrstats.app/en/players?region=americas",
+        },
+        {
+            "nick": "corrupttwr TTV#222",
+            "posicao": 2,
+            "marcas": 416,
+            "taxa": "72%",
+            "partidas": 590,
+            "campeoes": ["Nilah", "Riven", "Yone"],
+            "fonte": "https://wrstats.app/en/players?region=americas",
+        },
+        {
+            "nick": "TTK BokWR#Clara",
+            "posicao": 4,
+            "marcas": 312,
+            "taxa": "65%",
+            "partidas": 599,
+            "campeoes": ["Lee Sin", "Kindred", "Nidalee"],
+            "fonte": "https://wrstats.app/en/players/americas/TTK%20BokWR-Clara",
+        },
+    ]
+    alvo = str(campeao or "").strip().casefold()
+    encontrados = [j for j in jogadores if any(nome.casefold() == alvo for nome in j["campeoes"])]
+    if not encontrados:
+        return (
+            '<div class="campeao-build-card campeao-build-card-externo">'
+            '<div class="campeao-build-card-topo"><span>🌎 LADDER AMÉRICAS</span><span>SEM CORRESPONDÊNCIA</span></div>'
+            '<p>Os jogadores pesquisados não têm ' + str(escape(campeao)) +
+            ' entre os três campeões mais jogados exibidos pela fonte.</p></div>'
+        )
+    cards = ""
+    for jogador in encontrados:
+        cards += (
+            '<article class="campeao-build-card campeao-build-card-externo">'
+            '<div class="campeao-build-card-topo"><span>🌎 AMÉRICAS · POSIÇÃO #' +
+            str(jogador["posicao"]) + '</span><span>' + str(jogador["marcas"]) + ' marcas</span></div>'
+            '<h3>' + str(escape(jogador["nick"])) + '</h3>'
+            '<p class="campeao-build-legenda">Ladder regional · ' +
+            str(escape(", ".join(jogador["campeoes"]))) + '</p>'
+            '<div class="campeao-build-estatisticas"><span><b>' + jogador["taxa"] +
+            '</b><small>taxa geral publicada</small></span><span><b>' +
+            str(jogador["partidas"]) + '</b><small>partidas na ladder</small></span></div>'
+            '<p class="campeao-build-observacao">A fonte lista este campeão entre os mais jogados do perfil. A fonte não comprova que o jogador seja do servidor brasileiro e não fornece nesta classificação a build específica deste campeão.</p>'
+            '<a class="campeao-build-fonte" href="' + str(escape(jogador["fonte"])) +
+            '" target="_blank" rel="noopener noreferrer">CONSULTAR PERFIL / LADDER ↗</a>'
+            '</article>'
+        )
+    return (
+        '<div class="campeao-builds-cabecalho"><div>'
+        '<span class="campeao-builds-selo">REFERÊNCIAS PÚBLICAS · REGIÃO AMÉRICAS</span>'
+        '<h2>JOGADORES ENCONTRADOS NA PESQUISA</h2>'
+        '<p>Perfis em que este campeão aparece entre os três mais jogados. Isto não é um ranking BR nem uma build individual.</p>'
+        '</div></div>' + cards
+    )
+
+
 def renderizar_builds_recomendadas(campeao):
-    """Monta cards visuais com builds reais cadastradas e amostras válidas."""
+    """Exibe até três jogadores BR distintos, com amostra verificável dos últimos 20 dias."""
+    hoje = datetime.now().date()
+    limite = (hoje - timedelta(days=20)).isoformat()
     banco = conectar()
     try:
         registros = banco.execute("""
-            SELECT rota, titulo, itens, runas, feiticos, ordem_habilidades,
-                   observacao, fonte_nome, fonte_url, patch, amostra_inicio,
-                   amostra_fim, partidas, vitorias_amostra, presenca
-            FROM builds_curadas
-            WHERE ativo = 1
-              AND campeao = ?
-              AND amostra_inicio <> ''
-              AND amostra_fim >= date('now', '-20 days', 'localtime')
+            SELECT player_key, player_nick, player_tag, elo, rota, titulo,
+                   itens, runas, feiticos, ordem_habilidades, observacao,
+                   patch, amostra_inicio, amostra_fim, partidas, vitorias,
+                   fonte_url
+            FROM builds_jogadores_br
+            WHERE campeao = ?
+              AND servidor = 'BR'
+              AND amostra_inicio >= ?
+              AND amostra_fim >= ?
               AND amostra_fim <= date('now', 'localtime')
-              AND partidas >= 30
-              AND vitorias_amostra BETWEEN 0 AND partidas
-            ORDER BY amostra_fim DESC
-        """, (campeao,)).fetchall()
+              AND partidas >= 10
+              AND vitorias BETWEEN 0 AND partidas
+              AND fonte_url LIKE 'http%'
+            ORDER BY amostra_fim DESC, partidas DESC
+        """, (campeao, limite, limite)).fetchall()
     finally:
         banco.close()
 
-    unicas = {}
+    # Mantém apenas o registro mais recente de cada jogador para este campeão.
+    por_jogador = {}
     for registro in registros:
-        chave = (
-            registro[0].casefold(), registro[1].strip().casefold(),
-            registro[2].strip().casefold(), registro[3].strip().casefold()
-        )
-        if chave not in unicas or registro[11] > unicas[chave][11]:
-            unicas[chave] = registro
-
-    classificadas = []
-    for registro in unicas.values():
-        partidas = int(registro[12] or 0)
-        vitorias = int(registro[13] or 0)
-        if partidas < 30 or vitorias > partidas:
+        chave = str(registro[0] or "").strip().casefold()
+        if not chave:
             continue
-        classificadas.append((
-            pontuacao_confiavel_build(vitorias, partidas),
-            partidas, (vitorias / partidas) * 100, registro
-        ))
-    classificadas.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        anterior = por_jogador.get(chave)
+        if anterior is None or (registro[13], registro[14]) > (anterior[13], anterior[14]):
+            por_jogador[chave] = registro
 
-    if not classificadas:
-        externas = renderizar_builds_externas(campeao)
-        if externas:
-            return externas
-        url_guia = "https://wildriftcore.com/en/champions/" + quote(slug_campeao(campeao), safe="") + "/builds/"
+    classificados = []
+    for registro in por_jogador.values():
+        partidas, vitorias = int(registro[14] or 0), int(registro[15] or 0)
+        if partidas < 10 or vitorias > partidas:
+            continue
+        score = pontuacao_confiavel_build(vitorias, partidas)
+        classificados.append((score, partidas, (vitorias / partidas) * 100, registro))
+    classificados.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+    if not classificados:
         return (
             '<section class="campeao-detalhe-secao campeao-builds">'
             '<div class="campeao-builds-cabecalho"><div>'
-            '<span class="campeao-builds-selo">GUIA DE MONTAGEM · FONTE ATUALIZADA</span>'
-            '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
-            '<p>Guias específicos deste campeão, com opções por rota, itens, runas e ordem de habilidades.</p>'
+            '<span class="campeao-builds-selo">DADOS REGIONAIS · FONTES IDENTIFICADAS</span>'
+            '<h2>⚔️ JOGADORES E BUILDS</h2>'
+            '<p>Referências públicas disponíveis para este campeão. Os perfis abaixo são da região Américas; não os apresentamos como brasileiros.</p>'
             '</div></div>'
             '<article class="campeao-build-card campeao-build-card-externo">'
-            '<div class="campeao-build-card-topo"><span>GUIA DO CAMPEÃO</span><span>WILD RIFT CORE</span></div>'
-            '<h3>Builds e configurações de ' + str(escape(campeao)) + '</h3>'
-            '<p class="campeao-build-legenda">Consulte as montagens atuais por rota e estilo de jogo, com a fonte original identificada.</p>'
-            '<p class="campeao-build-observacao">Não há uma amostra local validada suficiente para exibir uma taxa de vitória própria. Por isso, não inventamos estatísticas nem copiamos a configuração de outro campeão.</p>'
-            '<a class="campeao-build-fonte" href="' + str(escape(url_guia)) + '" target="_blank" rel="noopener noreferrer">ABRIR BUILDS ATUALIZADAS DE ' + str(escape(campeao)).upper() + ' ↗</a>'
-            '</article>'
-            '<p class="campeao-nota">Os dados e as imagens do guia externo são fornecidos pela fonte original e podem mudar conforme o patch.</p>'
+            '<div class="campeao-build-card-topo"><span>🇧🇷 SERVIDOR BR</span><span>BUILD NÃO CONFIRMADA</span></div>'
+            '<h3>Sem três builds BR verificadas nos últimos 20 dias</h3>'
+            '<p class="campeao-build-observacao">A classificação regional consultada identifica jogadores e campeões mais jogados, mas não comprova por si só as builds individuais no servidor BR. Não vamos inventar itens, runas ou estatísticas específicas.</p>'
+            '</article>' +
+            renderizar_jogadores_referencia_americas(campeao) +
+            '<p class="campeao-nota">Fonte regional: WRstats, ladder Américas. Dados de perfil e taxa geral não equivalem a desempenho com este campeão nos últimos 20 dias.</p>'
             '</section>'
         )
 
@@ -2399,70 +2493,63 @@ def renderizar_builds_recomendadas(campeao):
             catalogo[partes[0].strip().casefold()] = partes[2].strip()
 
     cards = ""
-    for posicao, (_, partidas, taxa, registro) in enumerate(classificadas[:3], 1):
-        (rota, titulo, itens, runas, feiticos, ordem, observacao,
-         fonte_nome, fonte_url, patch, inicio, fim, total_partidas,
-         total_vitorias, presenca) = registro
-        nomes_itens = [parte.strip() for parte in itens.split("|") if parte.strip()]
+    for posicao, (_, partidas, taxa, registro) in enumerate(classificados[:3], 1):
+        (player_key, player_nick, player_tag, elo, rota, titulo, itens,
+         runas, feiticos, ordem, observacao, patch, inicio, fim,
+         total_partidas, total_vitorias, fonte_url) = registro
         visuais_itens = ""
+        nomes_itens = [parte.strip() for parte in str(itens or "").split("|") if parte.strip()]
         for indice, nome_item in enumerate(nomes_itens[:6], 1):
             id_icone = ITEM_ICONES.get(nome_item)
             url_icone = (
                 id_icone if isinstance(id_icone, str) and id_icone.startswith("https://")
                 else ("https://assets.riftgg.app/items/" + id_icone + ".webp" if id_icone else "")
             )
-            categoria_item = catalogo.get(nome_item.casefold(), "")
-            fallback = "👢" if categoria_item == "Botas" else (
-                "🛡️" if categoria_item == "Defesa" else (
-                    "🔮" if categoria_item == "Magia" else "⚔️"
-                )
-            )
+            categoria = catalogo.get(nome_item.casefold(), "")
+            fallback = "👢" if categoria == "Botas" else ("🛡️" if categoria == "Defesa" else ("🔮" if categoria == "Magia" else "⚔️"))
             imagem = (
-                '<img src="' + str(escape(url_icone)) + '" alt="" loading="lazy" '
-                'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                '<img src="' + str(escape(url_icone)) + '" alt="' + str(escape(nome_item)) + '" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
                 if url_icone else ""
             )
             visuais_itens += (
-                '<div class="campeao-build-item">'
-                '<span class="campeao-build-item-numero">' + str(indice) + '</span>'
-                '<div class="campeao-build-item-imagem">' + imagem +
+                '<div class="campeao-build-item"><span class="campeao-build-item-numero">' +
+                str(indice) + '</span><div class="campeao-build-item-imagem">' + imagem +
                 '<span class="campeao-build-item-fallback" style="display:' +
-                ('none' if url_icone else 'grid') + '">' + fallback + '</span></div>'
-                '<b>' + str(escape(nome_item)) + '</b></div>'
+                ('none' if url_icone else 'grid') + '">' + fallback + '</span></div><b>' +
+                str(escape(nome_item)) + '</b></div>'
             )
 
-        percentual = f"{taxa:.1f}%"
+        identificador = str(player_nick) + (("#" + str(player_tag)) if player_tag else "")
         cards += (
             '<article class="campeao-build-card">'
-            '<div class="campeao-build-card-topo"><span>BUILD #' + str(posicao) +
+            '<div class="campeao-build-card-topo"><span>🏆 JOGADOR #' + str(posicao) +
             ' · ' + str(escape(rota)) + '</span><span>' + str(escape(patch or "Patch não informado")) + '</span></div>'
-            '<h3>' + str(escape(titulo)) + '</h3>'
-            '<p class="campeao-build-legenda">Ordem sugerida de compra dentro da partida</p>'
+            '<h3>' + str(escape(identificador)) + '</h3>'
+            '<p class="campeao-build-legenda">' + str(escape(elo or "Elo não informado")) +
+            ' · ' + str(escape(titulo)) + '</p>'
             '<div class="campeao-build-itens">' + visuais_itens + '</div>' +
             renderizar_detalhes_build(runas, feiticos, ordem, campeao) +
-            '<div class="campeao-build-estatisticas"><span><b>' + percentual +
-            '</b><small>taxa de vitória</small></span><span><b>' + str(partidas) +
-            '</b><small>partidas analisadas</small></span><span><b>' +
-            str(escape(inicio)) + ' — ' + str(escape(fim)) +
-            '</b><small>período da amostra</small></span></div>'
-            + ('<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>' if observacao else '')
-            + '<p class="campeao-nota">Fonte: ' + str(escape(fonte_nome)) +
-            ' · ' + str(int(total_vitorias)) + '/' + str(partidas) + ' vitórias</p>'
-            + '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
-            '" target="_blank" rel="noopener noreferrer">CONFERIR FONTE ↗</a>'
-            + '</article>'
+            '<div class="campeao-build-estatisticas"><span><b>' + f"{taxa:.1f}%" +
+            '</b><small>vitórias</small></span><span><b>' + str(partidas) +
+            '</b><small>partidas</small></span><span><b>' + str(escape(inicio)) +
+            ' — ' + str(escape(fim)) + '</b><small>amostra · últimos 20 dias</small></span></div>' +
+            ('<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>' if observacao else '') +
+            '<p class="campeao-nota">Servidor BR · ' + str(int(total_vitorias)) + '/' +
+            str(partidas) + ' vitórias · fonte identificada</p>' +
+            '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+            '" target="_blank" rel="noopener noreferrer">VER REGISTRO DA FONTE ↗</a>'
+            '</article>'
         )
 
-    guias_externos = renderizar_builds_externas(campeao)
     return (
         '<section class="campeao-detalhe-secao campeao-builds">'
         '<div class="campeao-builds-cabecalho"><div>'
-        '<span class="campeao-builds-selo">GUIA DE MONTAGEM</span>'
-        '<h2>⚔️ BUILDS RECOMENDADAS</h2>'
-        '<p>Veja os itens na sequência de compra e prepare sua configuração para a partida.</p>'
+        '<span class="campeao-builds-selo">SERVIDOR BR · ÚLTIMOS 20 DIAS</span>'
+        '<h2>⚔️ BUILDS DOS 3 MELHORES JOGADORES</h2>'
+        '<p>Três jogadores distintos, classificados pelo desempenho comprovado com este campeão.</p>'
         '</div></div>' + cards +
-        '<p class="campeao-nota">As recomendações usam amostras registradas nos últimos 20 dias, com pelo menos 30 partidas por configuração. A ordem visual segue a sequência cadastrada; confirme situações e efeitos no cliente do jogo.</p>'
-        '</section>' + guias_externos
+        '<p class="campeao-nota">A classificação considera a amostra registrada de cada jogador. Os dados são separados por campeão e não são misturados com estatísticas de outras regiões.</p>'
+        '</section>'
     )
 
 
@@ -2685,23 +2772,16 @@ def perfil_campeao(nome):
         try:
             linha_resumo = banco_resumo.execute("""
                 SELECT runas, feiticos
-                FROM builds_curadas
-                WHERE ativo = 1 AND campeao = ?
-                  AND amostra_inicio <> ''
+                FROM builds_jogadores_br
+                WHERE campeao = ? AND servidor = 'BR'
+                  AND amostra_inicio >= date('now', '-20 days', 'localtime')
                   AND amostra_fim >= date('now', '-20 days', 'localtime')
                   AND amostra_fim <= date('now', 'localtime')
-                  AND partidas >= 30
-                ORDER BY amostra_fim DESC, partidas DESC
+                  AND partidas >= 10
+                  AND vitorias BETWEEN 0 AND partidas
+                ORDER BY (1.0 * vitorias / partidas) DESC, partidas DESC
                 LIMIT 1
             """, (nome,)).fetchone()
-            if not linha_resumo:
-                linha_resumo = banco_resumo.execute("""
-                    SELECT runas, feiticos
-                    FROM builds_externas
-                    WHERE campeao = ?
-                    ORDER BY data_fonte DESC
-                    LIMIT 1
-                """, (nome,)).fetchone()
         finally:
             banco_resumo.close()
         if linha_resumo:
@@ -2777,7 +2857,6 @@ def perfil_campeao(nome):
                 <section class="campeao-painel campeao-estatisticas">
                     <span class="campeao-selo">DESEMPENHO DISPONÍVEL</span>
                     <h2>📊 ESTATÍSTICAS</h2>
-                    {bloco_stats}
                     {bloco_stats_br}
                 </section>
 
@@ -3558,6 +3637,87 @@ def renderizar_builds_internas_publicas(campeao=None, rota=None):
     )
 
 
+@app.route("/desenvolvedor/builds-jogadores", methods=["GET", "POST"])
+def desenvolvedor_builds_jogadores():
+    if not desenvolvedor_logado():
+        return redirect("/desenvolvedor/login")
+
+    mensagem = ""
+    if request.method == "POST":
+        campeao = request.form.get("campeao", "").strip()[:50]
+        rota = request.form.get("rota", "").strip()[:20]
+        nick = request.form.get("player_nick", "").strip()[:60]
+        tag = request.form.get("player_tag", "").strip()[:20]
+        elo = request.form.get("elo", "").strip()[:30]
+        titulo = request.form.get("titulo", "").strip()[:100]
+        itens = request.form.get("itens", "").strip()[:500]
+        runas = request.form.get("runas", "").strip()[:300]
+        feiticos = request.form.get("feiticos", "").strip()[:120]
+        ordem = request.form.get("ordem_habilidades", "").strip()[:120]
+        observacao = request.form.get("observacao", "").strip()[:500]
+        patch = request.form.get("patch", "").strip()[:30]
+        fonte_url = request.form.get("fonte_url", "").strip()[:500]
+        try:
+            partidas = int(request.form.get("partidas", "0"))
+            vitorias = int(request.form.get("vitorias", "0"))
+            inicio = datetime.strptime(request.form.get("amostra_inicio", ""), "%Y-%m-%d").date()
+            fim = datetime.strptime(request.form.get("amostra_fim", ""), "%Y-%m-%d").date()
+            hoje = datetime.now().date()
+            valido_periodo = hoje - timedelta(days=20) <= inicio <= fim <= hoje
+        except (TypeError, ValueError):
+            partidas, vitorias, valido_periodo = 0, 0, False
+        rotas_validas = ["Barão", "Selva", "Meio", "Atirador", "Suporte"]
+        if (campeao not in CAMPEOES_PESQUISA or rota not in rotas_validas
+                or not nick or not titulo or not itens or not fonte_url.startswith(("https://", "http://"))
+                or partidas < 10 or vitorias < 0 or vitorias > partidas or not valido_periodo):
+            mensagem = "Confira os dados. A amostra deve estar nos últimos 20 dias, ter ao menos 10 partidas e uma fonte verificável."
+        else:
+            player_key = (nick + "#" + tag).casefold()
+            banco = conectar()
+            banco.execute("""
+                INSERT INTO builds_jogadores_br
+                (campeao, rota, player_key, player_nick, player_tag, elo, titulo,
+                 itens, runas, feiticos, ordem_habilidades, observacao, patch,
+                 servidor, amostra_inicio, amostra_fim, partidas, vitorias, fonte_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'BR', ?, ?, ?, ?, ?)
+            """, (campeao, rota, player_key, nick, tag, elo, titulo, itens,
+                  runas, feiticos, ordem, observacao, patch, inicio.isoformat(),
+                  fim.isoformat(), partidas, vitorias, fonte_url))
+            banco.commit()
+            banco.close()
+            mensagem = "Registro BR salvo. Ele só aparece no perfil do campeão se continuar dentro da janela de 20 dias."
+
+    conteudo = f"""
+    <section class="card">
+      <h1>🏆 REGISTRO DE BUILDS — JOGADORES BR</h1>
+      <p>Cadastro MASTER de uma build de jogador com fonte, elo, partidas e período comprováveis. O site seleciona os três melhores registros distintos por campeão.</p>
+      <p>{escape(mensagem)}</p>
+      <form method="POST">
+        <label>Campeão</label><input name="campeao" required>
+        <label>Rota</label><select name="rota" required><option>Barão</option><option>Selva</option><option>Meio</option><option>Atirador</option><option>Suporte</option></select>
+        <label>Nick do jogador</label><input name="player_nick" required>
+        <label>Tag do jogador (se houver)</label><input name="player_tag">
+        <label>Elo</label><input name="elo">
+        <label>Título da build</label><input name="titulo" required>
+        <label>Itens na ordem (separe com |)</label><textarea name="itens" required></textarea>
+        <label>Runas</label><input name="runas">
+        <label>Feitiços</label><input name="feiticos">
+        <label>Ordem das habilidades</label><input name="ordem_habilidades">
+        <label>Partidas na amostra</label><input name="partidas" type="number" min="10" required>
+        <label>Vitórias na amostra</label><input name="vitorias" type="number" min="0" required>
+        <label>Início da amostra</label><input name="amostra_inicio" type="date" required>
+        <label>Fim da amostra</label><input name="amostra_fim" type="date" required>
+        <label>Patch</label><input name="patch">
+        <label>Fonte pública verificável</label><input name="fonte_url" type="url" required>
+        <label>Observação</label><textarea name="observacao"></textarea>
+        <button type="submit">SALVAR REGISTRO BR</button>
+      </form>
+      <p><a href="/desenvolvedor">Voltar ao painel MASTER</a></p>
+    </section>
+    """
+    return pagina("Builds dos melhores jogadores BR", conteudo)
+
+
 @app.route("/builds")
 def builds():
     campeao_solicitado = request.args.get("campeao", "").strip()[:50]
@@ -4019,6 +4179,7 @@ def painel_desenvolvedor():
         <p>Assistente PORO: <b>integrado ao site</b></p>
         <a class="botao" href="/">ABRIR SITE COM O PORO</a>
         <a class="botao" href="/desenvolvedor/builds">GERENCIAR BUILDS</a>
+        <a class="botao" href="/desenvolvedor/builds-jogadores">CADASTRAR BUILDS DOS JOGADORES BR</a>
         <a class="botao" href="/desenvolvedor/sair">SAIR DO PAINEL</a>
     </div>
     <div class="card">
