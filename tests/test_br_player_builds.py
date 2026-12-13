@@ -16,6 +16,19 @@ class BRPlayerBuildsTests(unittest.TestCase):
         self.assertIn("ESTATÍSTICAS — SERVIDOR BRASILEIRO", html)
         self.assertNotIn("ABRIR BUILDS ATUALIZADAS DE AATROX", html)
 
+    def test_americas_ladder_players_are_added_with_region_disclaimer(self):
+        html = main.renderizar_jogadores_referencia_americas("Lee Sin")
+        self.assertIn("Execution#01", html)
+        self.assertIn("TTK BokWR#Clara", html)
+        self.assertIn("AMÉRICAS", html)
+        self.assertIn("não comprova", html)
+        self.assertNotIn("SERVIDOR BR · POSIÇÃO", html)
+
+    def test_americas_players_only_appear_for_champions_listed_as_mains(self):
+        html = main.renderizar_jogadores_referencia_americas("Aatrox")
+        self.assertIn("SEM CORRESPONDÊNCIA", html)
+        self.assertNotIn("Execution#01", html)
+
     def test_missing_br_sample_does_not_link_external_guide_or_fake_players(self):
         banco = sqlite3.connect(":memory:")
         banco.execute("""
