@@ -2424,7 +2424,7 @@ def renderizar_jogadores_referencia_americas(campeao):
     )
 
 
-def renderizar_builds_recomendadas(campeao):
+def renderizar_builds_jogadores_br(campeao):
     """Exibe até três jogadores BR distintos, com amostra verificável dos últimos 20 dias."""
     hoje = datetime.now().date()
     limite = (hoje - timedelta(days=20)).isoformat()
@@ -2549,6 +2549,100 @@ def renderizar_builds_recomendadas(campeao):
         '<p>Três jogadores distintos, classificados pelo desempenho comprovado com este campeão.</p>'
         '</div></div>' + cards +
         '<p class="campeao-nota">A classificação considera a amostra registrada de cada jogador. Os dados são separados por campeão e não são misturados com estatísticas de outras regiões.</p>'
+        '</section>'
+    )
+
+
+def renderizar_builds_recomendadas(campeao):
+    """Prioriza três builds meta públicas do servidor CN; não inventa estatísticas."""
+    try:
+        builds_cn = buscar_builds_campeao(campeao, slug_campeao(campeao))
+    except Exception:
+        builds_cn = []
+
+    # A fonte pode publicar mais de três configurações ao somar várias rotas.
+    # Mantemos exatamente três recomendações, sem repetir a mesma sequência.
+    selecionadas = []
+    assinaturas = set()
+    for build in builds_cn or []:
+        itens = [p.strip() for p in str(build.get("itens") or "").split("|") if p.strip()]
+        if len(itens) < 3:
+            continue
+        assinatura = (str(build.get("rota") or "").casefold(), tuple(x.casefold() for x in itens))
+        if assinatura in assinaturas:
+            continue
+        assinaturas.add(assinatura)
+        selecionadas.append((build, itens))
+        if len(selecionadas) == 3:
+            break
+
+    if not selecionadas:
+        # Mantém a página funcional quando a fonte externa estiver indisponível.
+        return renderizar_builds_jogadores_br(campeao)
+
+    catalogo = {}
+    for linha in CATALOGO_ITENS:
+        partes = linha.split("|")
+        if len(partes) == 3:
+            catalogo[partes[0].strip().casefold()] = partes[2].strip()
+
+    cards = ""
+    for posicao, (build, nomes_itens) in enumerate(selecionadas, 1):
+        visuais_itens = ""
+        for indice, nome_item in enumerate(nomes_itens[:6], 1):
+            id_icone = ITEM_ICONES.get(nome_item)
+            url_icone = (
+                id_icone if isinstance(id_icone, str) and id_icone.startswith("https://")
+                else ("https://assets.riftgg.app/items/" + id_icone + ".webp" if id_icone else "")
+            )
+            categoria = catalogo.get(nome_item.casefold(), "")
+            fallback = "👢" if categoria == "Botas" else ("🛡️" if categoria == "Defesa" else ("🔮" if categoria == "Magia" else "⚔️"))
+            imagem = (
+                '<img src="' + str(escape(url_icone)) + '" alt="' + str(escape(nome_item)) + '" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">'
+                if url_icone else ""
+            )
+            visuais_itens += (
+                '<div class="campeao-build-item"><span class="campeao-build-item-numero">' +
+                str(indice) + '</span><div class="campeao-build-item-imagem">' + imagem +
+                '<span class="campeao-build-item-fallback" style="display:' +
+                ("none" if url_icone else "grid") + '">' + fallback +
+                '</span></div><b>' + str(escape(nome_item)) + '</b></div>'
+            )
+
+        titulo = str(build.get("titulo") or ("Build meta " + str(posicao)))
+        rota = str(build.get("rota") or "Rota não informada")
+        patch = str(build.get("patch") or "Patch não informado")
+        data_fonte = str(build.get("data_fonte") or "Data não informada")
+        fonte_url = str(build.get("fonte_url") or "https://wildriftcore.com/")
+        observacao = str(build.get("observacao") or
+                         "Recomendação editorial da fonte. Adapte os itens à composição adversária.")
+        cards += (
+            '<article class="campeao-build-card campeao-build-card-externo">'
+            '<div class="campeao-build-card-topo"><span>🌏 BUILD META #' + str(posicao) +
+            ' · ' + str(escape(rota)) + '</span><span>' + str(escape(patch)) + '</span></div>'
+            '<h3>' + str(escape(titulo)) + '</h3>'
+            '<p class="campeao-build-legenda">Recomendação do servidor chinês · dados CN</p>'
+            '<div class="campeao-build-itens">' + visuais_itens + '</div>' +
+            renderizar_detalhes_build(
+                build.get("runas", ""), build.get("feiticos", ""),
+                build.get("ordem_habilidades", ""), campeao
+            ) +
+            '<p class="campeao-build-observacao">' + str(escape(observacao)) + '</p>'
+            '<p class="campeao-nota">Servidor CN · calculado em ' + str(escape(data_fonte)) +
+            ' · sem taxa de vitória individual publicada para esta configuração.</p>'
+            '<a class="campeao-build-fonte" href="' + str(escape(fonte_url)) +
+            '" target="_blank" rel="noopener noreferrer">CONSULTAR BUILD NA FONTE ↗</a>'
+            '</article>'
+        )
+
+    return (
+        '<section class="campeao-detalhe-secao campeao-builds">'
+        '<div class="campeao-builds-cabecalho"><div>'
+        '<span class="campeao-builds-selo">META WILD RIFT · SERVIDOR CN</span>'
+        '<h2>⚔️ 3 BUILDS META DE ' + str(escape(campeao)).upper() + '</h2>'
+        '<p>Três configurações recomendadas pela fonte para este campeão. A região CN está identificada; os dados não representam o servidor BR.</p>'
+        '</div></div>' + cards +
+        '<p class="campeao-nota">Fonte: Wild Rift Core. Patch e data de cálculo são exibidos em cada build. Itens, runas e rotas podem diferir do servidor global.</p>'
         '</section>'
     )
 
