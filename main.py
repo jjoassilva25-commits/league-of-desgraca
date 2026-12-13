@@ -4265,7 +4265,7 @@ def consultar_bloqueio_master():
             "SELECT bloqueado_ate FROM tentativas_acesso_master WHERE cliente_hash = ?",
             (cliente,)
         ).fetchone()
-        if not linha:
+        if not linha or linha[0] <= 0:
             return 0
         restante = int(linha[0] - agora + 0.999)
         if restante <= 0:
