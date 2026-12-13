@@ -4,6 +4,7 @@ import sqlite3
 import os
 import secrets
 import hashlib
+import hmac
 import base64
 import re
 import smtplib
@@ -17,10 +18,13 @@ from email.message import EmailMessage
 from datetime import datetime, timedelta
 from markupsafe import escape
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
 from builds_sync import buscar_builds_campeao
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.permanent_session_lifetime = timedelta(minutes=30)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 
 
 # PROTEÇÃO CSRF: valida formulários e requisições POST feitas pelo navegador.
@@ -131,6 +135,16 @@ def criar_banco():
         if coluna not in colunas_dev:
             banco.execute(f"ALTER TABLE desenvolvedores ADD COLUMN {coluna} {definicao}")
 
+    # Tentativas de acesso MASTER: apenas HMAC do endereço é persistido.
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS tentativas_acesso_master (
+            cliente_hash TEXT PRIMARY KEY,
+            tentativas INTEGER NOT NULL DEFAULT 0,
+            bloqueado_ate REAL NOT NULL DEFAULT 0,
+            atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )
+    """)
+
     # CHAT GLOBAL
     banco.execute("""
         CREATE TABLE IF NOT EXISTS mensagens_chat (
@@ -171,9 +185,10 @@ def criar_banco():
 
     # Conta MASTER independente. O hash é configurado como segredo no ambiente,
     # nunca armazenado no repositório ou em texto puro no banco.
-    master_usuario = os.environ.get("MASTER_USER", "").strip()
+    master_usuario = os.environ.get("MASTER_USER", "master").strip() or "master"
     master_hash = os.environ.get("MASTER_PASSWORD_HASH", "").strip()
-    if master_usuario and master_hash:
+    master_access_key = os.environ.get("MASTER_ACCESS_KEY", "")
+    if master_usuario and (master_hash or len(master_access_key) >= 32):
         banco.execute(
             """
             INSERT INTO desenvolvedores (usuario, senha_hash, nome, email, nivel)
@@ -186,7 +201,7 @@ def criar_banco():
             """,
             (
                 master_usuario,
-                master_hash,
+                master_hash or "ACESSO_EXCLUSIVO_POR_CHAVE",
                 os.environ.get("MASTER_DISPLAY_NAME", master_usuario).strip(),
                 os.environ.get("MASTER_EMAIL", "").strip().lower()
             )
@@ -1494,7 +1509,7 @@ def pagina(titulo, conteudo):
                 <a href="/campeoes">⚔ CAMPEÕES</a>
                 <a href="/itens">✦ ITENS</a>
                 <a href="/builds">♜ BUILDS</a>
-                <a href="/desenvolvedor/login">♛ DESENVOLVEDOR</a>
+                <a 
                 {% if logado %}
                     <a href="/perfil">◉ MEU PERFIL</a>
                     <a href="/vincular-email">✉ VINCULAR E-MAIL</a>
@@ -1506,7 +1521,7 @@ def pagina(titulo, conteudo):
             </div>
         </aside>
         <nav class="legacy-nav" aria-label="Links adicionais">
-            <a href="/">INÍCIO</a><a href="/jogadores">JOGADORES</a><a href="/campeoes">CAMPEÕES</a><a href="/itens">ITENS</a><a href="/builds">BUILDS</a><a href="/meta">META</a><a href="/desenvolvedor/login">DESENVOLVEDOR</a>
+            <a href="/">INÍCIO</a><a href="/jogadores">JOGADORES</a><a href="/campeoes">CAMPEÕES</a><a href="/itens">ITENS</a><a href="/builds">BUILDS</a><a href="/meta">META</a><a 
             {% if logado %}<a href="/perfil">MEU PERFIL</a><a href="/vincular-email">VINCULAR E-MAIL</a><a href="/sair">SAIR</a>{% else %}<a href="/login">LOGIN</a><a href="/cadastro">CADASTRO</a>{% endif %}
         </nav>
         <main>{{ conteudo|safe }}</main>
@@ -3807,7 +3822,7 @@ def renderizar_builds_internas_publicas(campeao=None, rota=None):
 @app.route("/desenvolvedor/builds-jogadores", methods=["GET", "POST"])
 def desenvolvedor_builds_jogadores():
     if not desenvolvedor_logado():
-        return redirect("/desenvolvedor/login")
+        return redirect("/acesso-master")
 
     mensagem = ""
     if request.method == "POST":
@@ -4211,24 +4226,9 @@ def api_poro():
 # ==========================================================
 
 def desenvolvedor_logado():
+    """Apenas a sessão autenticada pela chave MASTER pode usar o painel."""
     usuario_sessao = session.get("desenvolvedor")
-    if not usuario_sessao:
-        return False
-    banco = conectar()
-    try:
-        conta = banco.execute(
-            "SELECT 1 FROM desenvolvedores WHERE usuario = ?",
-            (usuario_sessao,)
-        ).fetchone()
-        return bool(conta)
-    finally:
-        banco.close()
-
-
-def master_logado():
-    """Somente a conta MASTER pode cadastrar ou administrar builds do site."""
-    usuario_sessao = session.get("desenvolvedor")
-    if not usuario_sessao:
+    if not usuario_sessao or not session.get("master_key_authenticated"):
         return False
     banco = conectar()
     try:
@@ -4241,61 +4241,162 @@ def master_logado():
         banco.close()
 
 
-def verificar_senha_desenvolvedor(senha, hash_salvo):
+def master_logado():
+    """Todas as ferramentas administrativas pertencem exclusivamente ao MASTER."""
+    return desenvolvedor_logado()
+
+
+def chave_master_configurada():
+    return len(os.environ.get("MASTER_ACCESS_KEY", "")) >= 32
+
+
+def identificador_cliente_master():
+    endereco = request.remote_addr or "cliente-desconhecido"
+    segredo = os.environ.get("MASTER_ACCESS_KEY") or app.secret_key
+    return hmac.new(segredo.encode("utf-8"), endereco.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def consultar_bloqueio_master():
+    cliente = identificador_cliente_master()
+    agora = time.time()
+    banco = conectar()
     try:
-        algoritmo, iteracoes, salt_txt, hash_txt = hash_salvo.split("$", 3)
-        if algoritmo != "pbkdf2_sha256":
-            return False
-        salt = base64.urlsafe_b64decode(salt_txt + "=" * (-len(salt_txt) % 4))
-        esperado = base64.urlsafe_b64decode(hash_txt + "=" * (-len(hash_txt) % 4))
-        calculado = hashlib.pbkdf2_hmac(
-            "sha256", senha.encode("utf-8"), salt, int(iteracoes)
+        linha = banco.execute(
+            "SELECT bloqueado_ate FROM tentativas_acesso_master WHERE cliente_hash = ?",
+            (cliente,)
+        ).fetchone()
+        if not linha:
+            return 0
+        restante = int(linha[0] - agora + 0.999)
+        if restante <= 0:
+            banco.execute("DELETE FROM tentativas_acesso_master WHERE cliente_hash = ?", (cliente,))
+            banco.commit()
+            return 0
+        return restante
+    finally:
+        banco.close()
+
+
+def registrar_falha_master():
+    cliente = identificador_cliente_master()
+    agora = time.time()
+    banco = conectar()
+    try:
+        banco.execute("BEGIN IMMEDIATE")
+        linha = banco.execute(
+            "SELECT tentativas, bloqueado_ate FROM tentativas_acesso_master WHERE cliente_hash = ?",
+            (cliente,)
+        ).fetchone()
+        if linha and linha[1] > agora:
+            restante = int(linha[1] - agora + 0.999)
+            banco.commit()
+            return restante
+        tentativas = (linha[0] if linha else 0) + 1
+        bloqueado_ate = agora + 900 if tentativas >= 5 else 0
+        banco.execute(
+            """
+            INSERT INTO tentativas_acesso_master
+                (cliente_hash, tentativas, bloqueado_ate, atualizado_em)
+            VALUES (?, ?, ?, datetime('now', 'localtime'))
+            ON CONFLICT(cliente_hash) DO UPDATE SET
+                tentativas = excluded.tentativas,
+                bloqueado_ate = excluded.bloqueado_ate,
+                atualizado_em = excluded.atualizado_em
+            """,
+            (cliente, tentativas, bloqueado_ate)
         )
-        return secrets.compare_digest(calculado, esperado)
-    except Exception:
-        return False
+        banco.commit()
+        return max(0, int(bloqueado_ate - agora + 0.999))
+    finally:
+        banco.close()
+
+
+def limpar_falhas_master():
+    banco = conectar()
+    try:
+        banco.execute("DELETE FROM tentativas_acesso_master WHERE cliente_hash = ?", (identificador_cliente_master(),))
+        banco.commit()
+    finally:
+        banco.close()
+
+
+@app.route("/acesso-master", methods=["GET", "POST"])
+def acesso_master():
+    if desenvolvedor_logado():
+        return redirect("/desenvolvedor")
+    if not chave_master_configurada():
+        return pagina("Acesso MASTER indisponível", """
+        <div class="card">
+            <h2>ACESSO MASTER AINDA NÃO CONFIGURADO</h2>
+            <p>Cadastre MASTER_ACCESS_KEY nas variáveis secretas do servidor. A chave precisa ter pelo menos 32 caracteres.</p>
+        </div>
+        """), 503
+
+    bloqueio = consultar_bloqueio_master()
+    if bloqueio:
+        return pagina("Acesso temporariamente bloqueado", f"""
+        <div class="card">
+            <h2>ACESSO TEMPORARIAMENTE BLOQUEADO</h2>
+            <p>Muitas tentativas incorretas. Tente novamente em {bloqueio} segundos.</p>
+        </div>
+        """), 429
+
+    if request.method == "POST":
+        chave_enviada = request.form.get("chave", "")
+        chave_correta = os.environ.get("MASTER_ACCESS_KEY", "")
+        if chave_enviada and secrets.compare_digest(chave_enviada, chave_correta):
+            usuario_master = os.environ.get("MASTER_USER", "master").strip() or "master"
+            banco = conectar()
+            try:
+                conta = banco.execute(
+                    "SELECT 1 FROM desenvolvedores WHERE usuario = ? AND nivel = 'MASTER'",
+                    (usuario_master,)
+                ).fetchone()
+            finally:
+                banco.close()
+            if conta:
+                limpar_falhas_master()
+                session.clear()
+                session.permanent = True
+                session["desenvolvedor"] = usuario_master
+                session["master_key_authenticated"] = True
+                return redirect("/desenvolvedor")
+            return pagina("Acesso MASTER indisponível", """
+            <div class="card"><h2>CONTA MASTER NÃO INICIALIZADA</h2>
+            <p>Confira a configuração do servidor e reinicie a aplicação.</p></div>
+            """), 503
+
+        restante = registrar_falha_master()
+        if restante:
+            return pagina("Acesso temporariamente bloqueado", """
+            <div class="card"><h2>ACESSO BLOQUEADO POR 15 MINUTOS</h2>
+            <p>O limite de cinco tentativas incorretas foi atingido.</p></div>
+            """), 429
+        return pagina("Chave inválida", """
+        <div class="card"><h2>CHAVE INCORRETA</h2>
+        <p>Confira sua chave. Após cinco erros, o acesso será bloqueado por 15 minutos.</p>
+        <a class="botao" href="/acesso-master">TENTAR NOVAMENTE</a></div>
+        """), 401
+
+    conteudo = """
+    <section class="card">
+        <h2>👑 ACESSO PRIVADO MASTER</h2>
+        <p>Área administrativa restrita.</p>
+        <form method="POST" autocomplete="off">
+            <label for="chave-master">Chave secreta de acesso</label>
+            <input id="chave-master" type="password" name="chave"
+                   minlength="32" maxlength="512" required
+                   autocomplete="current-password" placeholder="Digite sua chave secreta">
+            <button type="submit">ENTRAR NO PAINEL</button>
+        </form>
+    </section>
+    """
+    return pagina("Acesso privado", conteudo)
 
 
 @app.route("/desenvolvedor/login", methods=["GET", "POST"])
-def desenvolvedor_login():
-    if desenvolvedor_logado():
-        return redirect("/desenvolvedor")
-
-    if request.method == "POST":
-        usuario = request.form.get("usuario", "").strip()
-        senha = request.form.get("senha", "")
-        banco = conectar()
-        conta = banco.execute(
-            "SELECT senha_hash FROM desenvolvedores WHERE usuario = ?",
-            (usuario,)
-        ).fetchone()
-        banco.close()
-
-        if conta and verificar_senha_desenvolvedor(senha, conta[0]):
-            session["desenvolvedor"] = usuario
-            return redirect("/desenvolvedor")
-
-        return pagina("Acesso restrito", """
-        <div class="card">
-            <h2>Usuário ou senha incorretos.</h2>
-            <a class="botao" href="/desenvolvedor/login">TENTAR NOVAMENTE</a>
-        </div>
-        """)
-
-    conteudo = """
-    <div class="card">
-        <h2>👑 ACESSO DO DESENVOLVEDOR</h2>
-        <form method="POST">
-            <label>Usuário:</label>
-            <input name="usuario" required autocomplete="username">
-            <label>Senha:</label>
-            <input type="password" name="senha" required
-                   autocomplete="current-password">
-            <button type="submit">ENTRAR NO PAINEL</button>
-        </form>
-    </div>
-    """
-    return pagina("Login do Desenvolvedor", conteudo)
+def desenvolvedor_login_legado():
+    return redirect("/acesso-master")
 
 
 @app.route("/desenvolvedor")
