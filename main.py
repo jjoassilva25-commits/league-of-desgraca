@@ -2921,26 +2921,46 @@ def perfil_campeao(nome):
             <a href="#campeao-itens">▱ Itens</a>
             <a href="#campeao-dicas">♧ Dicas</a>
         </nav>
-
+        <section class="campeao-filtros" aria-label="Filtros do campeão">
+            <span class="campeao-selo">FERRAMENTAS DO CAMPEÃO</span>
+            <h2>⌕ FILTRAR BUILDS E INFORMAÇÕES</h2>
+            <p>Encontre montagens, rotas, itens, runas e habilidades.</p>
+            <div class="campeao-filtros-controles">
+                <label>Buscar<input id="campeaoFiltroTexto" type="search" placeholder="Ex.: anti-tanque, Rabadon, runas..." autocomplete="off"></label>
+                <label>Tipo de informação<select id="campeaoFiltroTipo">
+                    <option value="todos">Todas as informações</option><option value="builds">Builds</option>
+                    <option value="runas">Runas e feitiços</option><option value="habilidades">Habilidades</option>
+                    <option value="itens">Itens</option><option value="estatisticas">Estatísticas</option>
+                    <option value="dicas">Dicas</option><option value="fontes">Fontes</option>
+                </select></label>
+                <label>Rota da build<select id="campeaoFiltroRota">
+                    <option value="todas">Todas as rotas</option><option value="barão">Barão</option>
+                    <option value="selva">Selva</option><option value="meio">Meio</option>
+                    <option value="atirador">Atirador</option><option value="suporte">Suporte</option>
+                </select></label>
+                <button type="button" id="campeaoFiltroLimpar">Limpar filtros</button>
+            </div>
+            <p id="campeaoFiltroResultado" class="campeao-filtro-resultado" aria-live="polite">Mostrando todas as informações.</p>
+        </section>
         <div class="campeao-grade">
             <main class="campeao-coluna-principal">
-                {bloco_identidade}
-                <div id="campeao-builds" class="campeao-ancora">
+                <div data-filter-section="todos" class="campeao-filtro-secao">{bloco_identidade}</div>
+                <div id="campeao-builds" class="campeao-ancora campeao-filtro-secao" data-filter-section="builds">
                     {renderizar_builds_recomendadas(nome)}
                 </div>
 
-                <section id="campeao-itens" class="campeao-painel campeao-ancora">
+                <section id="campeao-itens" class="campeao-painel campeao-ancora campeao-filtro-secao" data-filter-section="itens">
                     <span class="campeao-selo">GUIA DE EQUIPAMENTOS</span>
                     <h2>▱ ITENS DAS BUILDS</h2>
                     <p>Os itens aparecem na sequência de compra em cada montagem recomendada. Compare as opções e adapte a escolha à composição adversária.</p>
                     <a class="campeao-link-acao" href="#campeao-builds">VER ITENS NAS BUILDS ↑</a>
                 </section>
 
-                <section id="campeao-habilidades" class="campeao-ancora">
+                <section id="campeao-habilidades" class="campeao-ancora campeao-filtro-secao" data-filter-section="habilidades">
                     {bloco_skills or '<section class="campeao-painel"><h2>HABILIDADES</h2><p>As informações de habilidades ainda não estão disponíveis para este campeão.</p></section>'}
                 </section>
 
-                <section id="campeao-dicas" class="campeao-painel campeao-ancora">
+                <section id="campeao-dicas" class="campeao-painel campeao-ancora campeao-filtro-secao" data-filter-section="dicas">
                     <span class="campeao-selo">GUIA DE PARTIDA</span>
                     <h2>♧ DICAS E LEITURA DE JOGO</h2>
                     <p>Use as builds como ponto de partida. Ajuste itens defensivos, penetração, resistência e feitiços conforme os adversários e o andamento da partida.</p>
@@ -2949,25 +2969,25 @@ def perfil_campeao(nome):
             </main>
 
             <aside class="campeao-coluna-lateral">
-                <section class="campeao-painel campeao-estatisticas">
+                <section class="campeao-painel campeao-estatisticas campeao-filtro-secao" data-filter-section="estatisticas">
                     <span class="campeao-selo">DESEMPENHO DISPONÍVEL</span>
                     <h2>📊 ESTATÍSTICAS</h2>
                     {bloco_stats_br}
                 </section>
 
-                <section id="campeao-configuracao" class="campeao-painel campeao-ancora">
+                <section id="campeao-configuracao" class="campeao-painel campeao-ancora campeao-filtro-secao" data-filter-section="runas">
                     <span class="campeao-selo">FEITIÇOS DE INVOCAÇÃO</span>
                     <h2>🔥 FEITIÇOS RECOMENDADOS</h2>
                     {resumo_feiticos}
                 </section>
 
-                <section class="campeao-painel campeao-ancora">
+                <section class="campeao-painel campeao-ancora campeao-filtro-secao" data-filter-section="runas">
                     <span class="campeao-selo">CONFIGURAÇÃO DE RUNAS</span>
                     <h2>✥ RUNAS PRINCIPAIS</h2>
                     {resumo_runas}
                 </section>
 
-                <section class="campeao-painel campeao-fontes-painel">
+                <section class="campeao-painel campeao-fontes-painel campeao-filtro-secao" data-filter-section="fontes">
                     <span class="campeao-selo">TRANSPARÊNCIA</span>
                     <h2>FONTES E ATUALIZAÇÃO</h2>
                     <p>As builds exibem a origem dos dados e a data da amostra quando disponíveis. Guias editoriais externos são identificados separadamente de estatísticas de partidas.</p>
@@ -2977,7 +2997,55 @@ def perfil_campeao(nome):
         </div>
     </div>
 
+    <script>
+    (() => {{
+        const root = document.querySelector(".campeao-pagina");
+        if (!root || root.dataset.filtrosAtivos === "1") return;
+        root.dataset.filtrosAtivos = "1";
+        const busca=root.querySelector("#campeaoFiltroTexto"), tipo=root.querySelector("#campeaoFiltroTipo");
+        const rota=root.querySelector("#campeaoFiltroRota"), limpar=root.querySelector("#campeaoFiltroLimpar");
+        const resultado=root.querySelector("#campeaoFiltroResultado"), area=root.querySelector("#campeao-builds");
+        if(!busca||!tipo||!rota||!limpar||!resultado||!area)return;
+        const secoes=[...root.querySelectorAll("[data-filter-section]")];
+        const cards=[...area.querySelectorAll(".campeao-build-card")];
+        const aviso=document.createElement("p");
+        aviso.className="campeao-filtro-sem-resultados";
+        aviso.textContent="Nenhuma build corresponde aos filtros escolhidos.";
+        aviso.hidden=true; area.appendChild(aviso);
+        const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
+        const aplicar=()=>{{
+            const termo=norm(busca.value), grupo=tipo.value, rotaVal=norm(rota.value);
+            let visiveis=0, builds=0;
+            secoes.forEach(sec=>{{
+                const g=sec.dataset.filterSection;
+                const ok=(grupo==="todos"||grupo===g)&&(!termo||g==="builds"||norm(sec.innerText).includes(termo));
+                sec.hidden=!ok; if(ok)visiveis++;
+            }});
+            cards.forEach(card=>{{
+                const ok=(!termo||norm(card.innerText).includes(termo))&&(rotaVal==="todas"||norm(card.innerText).includes(rotaVal));
+                card.hidden=!ok; if(ok)builds++;
+            }});
+            const mostrarBuilds=grupo==="todos"||grupo==="builds";
+            aviso.hidden=!mostrarBuilds||builds>0;
+            resultado.textContent=mostrarBuilds?builds+" de "+cards.length+" builds encontradas.":visiveis+" seção(ões) exibida(s).";
+        }};
+        busca.addEventListener("input",aplicar); tipo.addEventListener("change",aplicar); rota.addEventListener("change",aplicar);
+        limpar.addEventListener("click",()=>{{busca.value="";tipo.value="todos";rota.value="todas";aplicar();busca.focus();}});
+        aplicar();
+    }})();
+    </script>
+
     <style>
+    .campeao-filtros {{ margin:12px 0 18px; padding:16px; border:1px solid #8436a5; border-radius:16px; background:linear-gradient(135deg,rgba(39,14,57,.98),rgba(15,8,23,.98)); box-shadow:0 8px 24px #0006; }}
+    .campeao-filtros h2 {{ margin:5px 0; color:#e5a0ff; font-size:clamp(17px,2vw,23px); }}
+    .campeao-filtros>p {{ color:#cbb7d8; font-size:13px; }}
+    .campeao-filtros-controles {{ display:grid; grid-template-columns:minmax(180px,2fr) repeat(2,minmax(150px,1fr)) auto; gap:10px; align-items:end; }}
+    .campeao-filtros-controles label {{ display:flex; min-width:0; flex-direction:column; gap:6px; color:#e8cafa; font-size:12px; font-weight:800; }}
+    .campeao-filtros-controles input,.campeao-filtros-controles select {{ width:100%; min-width:0; min-height:42px; padding:10px 12px; border:1px solid #74408b; border-radius:10px; background:#100a19; color:#fff; color-scheme:dark; }}
+    #campeaoFiltroLimpar {{ min-height:42px; padding:9px 13px; border:1px solid #a84bd0; border-radius:10px; background:#41145c; color:#fff; font-weight:800; cursor:pointer; }}
+    .campeao-filtro-resultado {{ margin:10px 0 0; color:#c9afd9; font-size:12px; }}
+    .campeao-filtro-secao[hidden],.campeao-build-card[hidden] {{ display:none !important; }}
+    .campeao-pagina .campeao-filtro-sem-resultados {{ padding:14px; border:1px dashed #8142a0; border-radius:12px; color:#d9c5e8; text-align:center; }}
     .campeao-pagina {{ width:100%; max-width:1440px; margin:0 auto; color:#f8efff; }}
     .campeao-voltar-novo {{ display:inline-flex; align-items:center; margin:8px 0 14px; padding:9px 15px; border:1px solid #8738aa; border-radius:24px; color:#fff; text-decoration:none; font-weight:800; background:#180b24; }}
     .campeao-banner {{ position:relative; isolation:isolate; min-height:270px; display:flex; align-items:center; overflow:hidden; border:1px solid #71338e; border-radius:20px; background:linear-gradient(90deg,#100817 0%,rgba(16,8,23,.94) 34%,rgba(16,8,23,.25) 100%),var(--champion-art) center 28%/cover no-repeat,#160b20; box-shadow:0 12px 35px #0008; }}
@@ -3069,6 +3137,10 @@ def perfil_campeao(nome):
         .campeao-pagina .campeao-build-itens {{ grid-template-columns:repeat(3,minmax(0,1fr)); }}
         .campeao-pagina .campeao-build-item-imagem {{ width:42px; height:42px; }}
         .campeao-pagina .campeao-build-item b {{ font-size:9px; }}
+    }}
+    @media(max-width:900px) {{
+        .campeao-filtros-controles {{ grid-template-columns:repeat(2,minmax(0,1fr)); }}
+        .campeao-filtros-controles label:first-child {{ grid-column:1/-1; }}
     }}
     @media(max-width:600px) {{
         .campeao-banner {{ min-height:240px; background-position:58% center; }}
