@@ -2576,8 +2576,9 @@ def renderizar_builds_recomendadas(campeao):
         if len(selecionadas) == 3:
             break
 
-    if not selecionadas:
-        # Mantém a página funcional quando a fonte externa estiver indisponível.
+    if len(selecionadas) < 3:
+        # Não rotula uma ou duas recomendações como se fossem três builds.
+        # Mantém a página funcional quando a fonte não oferece três variantes válidas.
         return renderizar_builds_jogadores_br(campeao)
 
     catalogo = {}
