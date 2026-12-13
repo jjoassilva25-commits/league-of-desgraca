@@ -90,7 +90,9 @@ class MasterKeyAccessTests(unittest.TestCase):
         with self.client.session_transaction() as sess:
             sess["desenvolvedor"] = "master"
             sess.pop("master_key_authenticated", None)
-        self.assertFalse(main.desenvolvedor_logado())
+        response = self.client.get("/desenvolvedor")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/acesso-master")
 
     def test_legacy_login_url_redirects_to_key_login(self):
         response = self.client.get("/desenvolvedor/login")
