@@ -59,15 +59,27 @@ def inserir_token_csrf(response):
             response.set_data(html)
 
     # Telemetria é secundária: nunca deve segurar uma requisição do usuário.
-    # Use uma conexão curta e descarte somente a métrica se o SQLite estiver ocupado.
+    # O identificador aleatório fica em cookie próprio, sem registrar IP ou dados pessoais.
+    caminho_publico = not request.path.startswith(("/static/", "/desenvolvedor", "/api/"))
+    registrar_pagina = (
+        request.method == "GET"
+        and response.mimetype == "text/html"
+        and response.status_code < 400
+        and caminho_publico
+    )
+    visitante_id = request.cookies.get("lod_visitor") or (
+        secrets.token_urlsafe(24) if registrar_pagina else None
+    )
+
     if not request.path.startswith(("/static/", "/desenvolvedor")) and request.path != "/api/chat":
         banco_metricas = None
         try:
             banco_metricas = sqlite3.connect("jogadores.db", timeout=0.15)
             banco_metricas.execute("PRAGMA busy_timeout = 150")
             banco_metricas.execute(
-                "INSERT INTO eventos_site (rota, metodo, status) VALUES (?, ?, ?)",
-                (request.path[:180], request.method[:10], int(response.status_code))
+                "INSERT INTO eventos_site (rota, metodo, status, visitor_id) VALUES (?, ?, ?, ?)",
+                (request.path[:180], request.method[:10], int(response.status_code),
+                 visitante_id if registrar_pagina else None)
             )
             banco_metricas.commit()
         except sqlite3.OperationalError:
@@ -77,6 +89,12 @@ def inserir_token_csrf(response):
         finally:
             if banco_metricas is not None:
                 banco_metricas.close()
+
+    if registrar_pagina and visitante_id:
+        response.set_cookie(
+            "lod_visitor", visitante_id, max_age=60 * 60 * 24 * 30,
+            httponly=True, secure=request.is_secure, samesite="Lax", path="/"
+        )
 
     return response
 
@@ -148,12 +166,22 @@ def criar_banco():
             rota TEXT NOT NULL,
             metodo TEXT NOT NULL,
             status INTEGER NOT NULL,
+            visitor_id TEXT,
             criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )
     """)
+    colunas_eventos = {
+        linha[1] for linha in banco.execute("PRAGMA table_info(eventos_site)").fetchall()
+    }
+    if "visitor_id" not in colunas_eventos:
+        banco.execute("ALTER TABLE eventos_site ADD COLUMN visitor_id TEXT")
     banco.execute("""
         CREATE INDEX IF NOT EXISTS idx_eventos_site_data
         ON eventos_site(criado_em)
+    """)
+    banco.execute("""
+        CREATE INDEX IF NOT EXISTS idx_eventos_site_visitante
+        ON eventos_site(visitor_id, criado_em)
     """)
 
     # Conta de desenvolvedor existente, configurada por variáveis de ambiente.
@@ -516,6 +544,25 @@ def meta():
 # PAGINA INICIAL
 @app.route("/")
 def inicio():
+    banco_visitas = conectar()
+    total_visitantes = banco_visitas.execute(
+        "SELECT COUNT(DISTINCT visitor_id) FROM eventos_site WHERE visitor_id IS NOT NULL"
+    ).fetchone()[0]
+    total_acessos = banco_visitas.execute(
+        "SELECT COUNT(*) FROM eventos_site WHERE visitor_id IS NOT NULL"
+    ).fetchone()[0]
+    visitantes_hoje = banco_visitas.execute(
+        """SELECT COUNT(DISTINCT visitor_id) FROM eventos_site
+           WHERE visitor_id IS NOT NULL
+             AND date(criado_em) = date('now', 'localtime')"""
+    ).fetchone()[0]
+    visitantes_ativos = banco_visitas.execute(
+        """SELECT COUNT(DISTINCT visitor_id) FROM eventos_site
+           WHERE visitor_id IS NOT NULL
+             AND criado_em >= datetime('now', '-5 minutes', 'localtime')"""
+    ).fetchone()[0]
+    banco_visitas.close()
+
     if "usuario" in session:
         saudacao = f'Bem-vindo de volta, {escape(session["usuario"])}!'
         acao_conta = '<a class="hero-cta hero-cta-secundario" href="/perfil">Meu perfil <span>→</span></a>'
@@ -554,6 +601,12 @@ def inicio():
         </div>
     </section>
     {atalhos}
+    <section class="inicio-atalhos" aria-label="Estatísticas da comunidade">
+        <a class="atalho-jogo" href="/"><span class="atalho-icone">👥</span><span class="atalho-texto"><b>{total_visitantes:,}</b><small>Visitantes únicos</small></span></a>
+        <a class="atalho-jogo" href="/"><span class="atalho-icone">👁</span><span class="atalho-texto"><b>{total_acessos:,}</b><small>Acessos registrados</small></span></a>
+        <a class="atalho-jogo" href="/"><span class="atalho-icone">📅</span><span class="atalho-texto"><b>{visitantes_hoje:,}</b><small>Visitantes hoje</small></span></a>
+        <a class="atalho-jogo" href="/"><span class="atalho-icone">🟢</span><span class="atalho-texto"><b>{visitantes_ativos:,}</b><small>Ativos nos últimos 5 min</small></span></a>
+    </section>
     {destaques}
     """
     return pagina("Início", conteudo)
